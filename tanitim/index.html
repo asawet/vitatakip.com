@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>VitaTakip nedir? — Takviye, İlaç ve Tahlil Takip Uygulaması</title>
+<meta name="description" content="VitaTakip; takviye ve ilaçlarınızı, tahlil sonuçlarınızı ve belirtilerinizi tek yerde takip etmenizi, e-Nabız PDF'inizi okutmanızı ve doktorunuza özet rapor götürmenizi sağlayan ücretsiz bir web uygulamasıdır."/>
+<meta name="robots" content="index, follow, max-image-preview:large"/>
+<link rel="canonical" href="https://vitatakip.com.tr/tanitim/"/>
+<link rel="icon" type="image/png" sizes="192x192" href="../icons/icon-192.png"/>
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png"/>
+<meta name="theme-color" content="#0f172a"/>
+<meta property="og:type" content="website"/>
+<meta property="og:site_name" content="VitaTakip"/>
+<meta property="og:locale" content="tr_TR"/>
+<meta property="og:url" content="https://vitatakip.com.tr/tanitim/"/>
+<meta property="og:title" content="VitaTakip nedir? — Takviye, ilaç ve tahlil takibi"/>
+<meta property="og:description" content="Takviye, ilaç, tahlil ve belirtilerinizi tek yerde takip edin; doktorunuza düzenli bir özet götürün. Ücretsiz, Türkçe, verileriniz AB'de."/>
+<meta property="og:image" content="https://vitatakip.com.tr/img/og-vitatakip.png"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height" content="630"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"VitaTakip ücretli mi?","acceptedAnswer":{"@type":"Answer","text":"Hayır. VitaTakip ücretsizdir; reklam göstermez ve verilerinizi satmaz."}},
+{"@type":"Question","name":"VitaTakip tanı koyar mı?","acceptedAnswer":{"@type":"Answer","text":"Hayır. VitaTakip bir eğitim ve karar destek aracıdır; tanı koymaz, tedavi başlatmaz, reçete düzenlemez. Nihai karar sizi muayene eden hekime aittir."}},
+{"@type":"Question","name":"Verilerim nerede saklanıyor?","acceptedAnswer":{"@type":"Answer","text":"Kayıtlarınız önce cihazınızda tutulur; hesabınızla açık rızanızla Avrupa Birliği'ndeki (Frankfurt) bulut veritabanında yalnızca sizin erişebileceğiniz şekilde eşitlenir. e-Nabız PDF'leri ve profil fotoğrafı buluta gönderilmez."}},
+{"@type":"Question","name":"Doktorum kayıtlarımı nasıl görür?","acceptedAnswer":{"@type":"Answer","text":"Onaylı doktorunuza Rapor > Doktorum ekranından kodla izin verirsiniz. Doktor yalnızca izin verdiğiniz kayıtları salt okunur görür ve not yazabilir; izni dilediğiniz an geri alırsınız."}},
+{"@type":"Question","name":"Uygulamayı telefona yükleyebilir miyim?","acceptedAnswer":{"@type":"Answer","text":"Evet. VitaTakip tarayıcıda çalışır ve 'Ana ekrana ekle' ile telefonunuza ya da bilgisayarınıza uygulama gibi yüklenir; internetsiz de açılır."}},
+{"@type":"Question","name":"e-Nabız tahlil PDF'imi kullanabilir miyim?","acceptedAnswer":{"@type":"Answer","text":"Evet. e-Nabız'dan indirdiğiniz tahlil PDF'ini yüklediğinizde değerler cihazınızda okunur ve kontrol etmeniz için forma aktarılır; PDF hiçbir sunucuya gönderilmez."}}
+]}</script>
+<style>
+:root{--bg:#f6f8fb;--surface:#fff;--text:#0f172a;--muted:#475569;--line:#e2e8f0;--brand:#0f766e;--brand-ink:#fff;--accent:#b45309;--navy:#0f172a;--soft:#ecfdf5;--shadow:0 18px 40px -18px rgba(15,23,42,.28)}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--surface:#111827;--text:#e5e7eb;--muted:#94a3b8;--line:#1f2937;--brand:#14b8a6;--brand-ink:#042f2e;--accent:#fbbf24;--soft:rgba(20,184,166,.10);--shadow:0 18px 40px -18px rgba(0,0,0,.6)}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 "Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+img{max-width:100%;height:auto;display:block}
+.wrap{width:min(1120px,100% - 32px);margin-inline:auto}
+.skip{position:absolute;left:-999px}.skip:focus{left:16px;top:12px;z-index:9;background:var(--surface);padding:8px 12px;border-radius:10px}
+header.top{position:sticky;top:0;z-index:5;background:rgba(15,23,42,.92);backdrop-filter:blur(10px);color:#fff}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:900;font-size:19px;letter-spacing:-.01em}
+.brand img{width:36px;height:36px;border-radius:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border-radius:14px;font-weight:800;font-size:15px;text-decoration:none;border:1.5px solid transparent;transition:transform .12s,background .2s}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--brand);color:var(--brand-ink)}
+.btn-primary:hover{filter:brightness(1.08)}
+.btn-ghost{border-color:currentColor;color:inherit;background:transparent}
+.top .btn{min-height:40px;padding:0 14px;font-size:14px;background:#0f766e;color:#fff}
+:focus-visible{outline:3px solid #2dd4bf;outline-offset:3px}
+.hero{background:radial-gradient(900px 480px at 85% -10%,rgba(45,212,191,.22),transparent 60%),linear-gradient(160deg,#0f172a 0%,#0f2a33 70%,#0f3d3a 100%);color:#e2e8f0;padding:56px 0 64px;overflow:hidden}
+.hero .wrap{display:grid;gap:40px;align-items:center}
+@media (min-width:900px){.hero .wrap{grid-template-columns:1.1fr .9fr}}
+.eyebrow{display:inline-block;font-size:13px;font-weight:800;letter-spacing:.06em;color:#5eead4;margin-bottom:14px}
+h1{margin:0 0 16px;font-size:clamp(32px,5.4vw,54px);line-height:1.08;letter-spacing:-.025em;color:#fff;font-weight:900}
+.lead{margin:0 0 26px;font-size:clamp(17px,2.1vw,20px);color:#cbd5e1;max-width:36ch}
+.cta{display:flex;flex-wrap:wrap;gap:12px}
+.hero .btn-primary{background:#14b8a6;color:#042f2e}
+.facts{margin:28px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;color:#99f6e4}
+.facts li::before{content:"✓ ";font-weight:900}
+.phone{justify-self:center;width:min(300px,78vw);border-radius:38px;padding:10px;background:#020617;box-shadow:0 40px 80px -30px rgba(0,0,0,.8),inset 0 0 0 2px #1e293b;transform:rotate(-2deg)}
+.phone img{border-radius:30px;aspect-ratio:390/844;object-fit:cover;object-position:top;width:100%}
+section{padding:64px 0;scroll-margin-top:64px}
+h2{margin:0 0 10px;font-size:clamp(26px,3.6vw,36px);line-height:1.15;letter-spacing:-.02em}
+.sub{margin:0 0 32px;color:var(--muted);max-width:60ch}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:var(--shadow)}
+.card h3{margin:10px 0 6px;font-size:18px;letter-spacing:-.01em}
+.card p{margin:0;color:var(--muted);font-size:15px}
+.ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--soft);color:var(--brand)}
+.ico svg{width:24px;height:24px}
+.steps{counter-reset:s;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin:0;padding:0;list-style:none}
+.steps li{counter-increment:s;position:relative;padding:22px 22px 22px 70px;background:var(--surface);border:1px solid var(--line);border-radius:20px}
+.steps li::before{content:counter(s);position:absolute;left:20px;top:20px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:900;background:var(--brand);color:var(--brand-ink)}
+.steps strong{display:block;margin-bottom:4px}
+.steps span{color:var(--muted);font-size:15px}
+.shots{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.shots figure{margin:0}
+.shots img{border-radius:24px;border:1px solid var(--line);box-shadow:var(--shadow);aspect-ratio:390/844;object-fit:cover;object-position:top;width:100%}
+.shots figcaption{margin-top:12px;font-weight:700}
+.shots figcaption small{display:block;font-weight:400;color:var(--muted)}
+.band{background:var(--surface);border-block:1px solid var(--line)}
+.split{display:grid;gap:28px}
+@media (min-width:860px){.split{grid-template-columns:1fr 1fr}}
+.list{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.list li{padding-left:28px;position:relative;color:var(--muted)}
+.list li::before{content:"";position:absolute;left:4px;top:.62em;width:10px;height:10px;border-radius:3px;background:var(--brand)}
+.list strong{color:var(--text)}
+details{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:0 20px;margin-bottom:10px}
+summary{cursor:pointer;list-style:none;padding:16px 0;font-weight:800;display:flex;justify-content:space-between;gap:12px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:22px;line-height:1;color:var(--brand)}
+details[open] summary::after{content:"–"}
+details p{margin:0 0 16px;color:var(--muted)}
+.note{border-left:4px solid var(--accent);background:var(--surface);padding:16px 18px;border-radius:12px;color:var(--muted);font-size:15px}
+.final{text-align:center}
+.final .cta{justify-content:center}
+footer{padding:28px 0 40px;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between}
+footer a{text-decoration:none;font-weight:700;color:var(--brand)}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}.phone{transform:none}}
+</style>
+</head>
+<body>
+<a class="skip" href="#icerik">İçeriğe geç</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../" aria-label="VitaTakip uygulamasına git"><img src="../icons/icon-192.png" alt="" width="36" height="36"/>VitaTakip</a>
+    <a class="btn" href="../">Uygulamayı aç</a>
+  </div>
+</header>
+
+<main id="icerik">
+  <div class="hero">
+    <div class="wrap">
+      <div>
+        <span class="eyebrow">ÜCRETSİZ · TÜRKÇE · TELEFONA YÜKLENİR</span>
+        <h1>Takviye, ilaç ve tahlillerinizi tek yerde takip edin.</h1>
+        <p class="lead">Ne zaman neyi alacağınızı, tahlil sonuçlarınızın nasıl değiştiğini ve doktorunuza ne soracağınızı düzenli bir şekilde görün.</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="../">Hemen başla</a>
+          <a class="btn btn-ghost" href="#nasil">Nasıl çalışır?</a>
+        </div>
+        <ul class="facts">
+          <li>Reklam yok</li>
+          <li>Verileriniz AB'de (KVKK)</li>
+          <li>İnternetsiz de açılır</li>
+        </ul>
+      </div>
+      <div class="phone"><img src="../img/tanitim/ana-sayfa.webp" alt="VitaTakip ana sayfası: günlük takviye çizelgesi, sıvı hedefi ve belirti hatırlatması" width="390" height="844" fetchpriority="high"/></div>
+    </div>
+  </div>
+
+  <section id="ozellikler">
+    <div class="wrap">
+      <h2>Neler yapabilirsiniz?</h2>
+      <p class="sub">VitaTakip; takviye, ilaç, tahlil ve belirti kayıtlarınızı bir arada tutar ve hekiminizle konuşurken işinize yarayacak bir özet hazırlar.</p>
+      <div class="grid">
+        <article class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18M8 15l2 2 4-4"/></svg></div><h3>Günlük çizelge ve hatırlatma</h3><p>Takviye ve ilaçlarınızı sabah, öğle, akşam dilimlerine yerleştirin; aldıklarınızı işaretleyin, kutu bitmeden haber alın.</p></article>
+        <article class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M7 15h10"/></svg></div><h3>Tahlil takibi ve e-Nabız PDF</h3><p>Sonuçlarınızı elle girin ya da e-Nabız PDF'inizi yükleyin; değerler cihazınızda okunur, eski sonuçlarla karşılaştırılır.</p></article>
+        <article class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></div><h3>Etkileşim uyarıları</h3><p>İlaçlarınızla takviyeleriniz arasındaki bilinen etkileşimleri ve böbrek değerlerinize göre dikkat edilmesi gerekenleri kaynağıyla gösterir.</p></article>
+        <article class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4M12 17h.01"/></svg></div><h3>NeyimVar? belirti değerlendirmesi</h3><p>Yaşadığınız belirtileri adım adım seçin; tahlillerinizle birlikte doktorunuzla konuşabileceğiniz konuları ve testleri görün.</p></article>
+        <article class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></div><h3>Doktora özet rapor</h3><p>Tek sayfalık hekim özeti: profil, ilaç ve takviyeler, şikâyetler, tahlil tablosu ve önceki sonuçlar. Yazdırın ya da PDF olarak kaydedin.</p></article>
+        <article class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div><h3>Doktorunuzla güvenli paylaşım</h3><p>Onaylı doktorunuza kodla izin verin; yalnızca izin verdiğiniz kayıtları salt okunur görür, size not yazar. İzni dilediğiniz an geri alırsınız.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section id="nasil" class="band">
+    <div class="wrap">
+      <h2>Nasıl çalışır?</h2>
+      <p class="sub">Kurulum gerekmez; tarayıcıda açılır, isterseniz ana ekrana ekleyip uygulama gibi kullanırsınız.</p>
+      <ol class="steps">
+        <li><strong>Hesabınızı açın</strong><span>Takma ad ya da e-postayla bir dakikada hasta hesabı oluşturun; yaş, boy ve kilonuzu girin.</span></li>
+        <li><strong>Kayıtlarınızı ekleyin</strong><span>Takviye ve ilaçlarınızı barkodla ya da adıyla, tahlillerinizi elle veya e-Nabız PDF'iyle girin.</span></li>
+        <li><strong>Doktorunuza götürün</strong><span>Klinik Analiz'de dikkat isteyen değerleri görün, doktor raporunu yazdırın ya da doktorunuza erişim izni verin.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="ekranlar">
+    <div class="wrap">
+      <h2>Ekranlardan örnekler</h2>
+      <p class="sub">Görüntülerdeki tüm değerler örnek amaçlı uydurulmuştur.</p>
+      <div class="shots">
+        <figure><img src="../img/tanitim/ana-sayfa.webp" alt="Ana sayfa: bugünkü takviyeler ve sıvı hedefi" width="390" height="844" loading="lazy"/><figcaption>Ana sayfa<small>Günün takviyeleri, sıvı hedefi, belirti hatırlatması</small></figcaption></figure>
+        <figure><img src="../img/tanitim/klinik-analiz.webp" alt="Klinik Analiz: dikkat isteyen tahlil değerleri ve doktora sorulacaklar" width="390" height="844" loading="lazy"/><figcaption>Klinik Analiz<small>Dikkat isteyen değerler ve doktora sorulacaklar</small></figcaption></figure>
+        <figure><img src="../img/tanitim/doktor-raporu.webp" alt="Doktora özet raporu: hasta bilgisi, şikâyetler ve tahlil tablosu" width="390" height="844" loading="lazy"/><figcaption>Doktora özet rapor<small>Önceki sonuçlarla karşılaştırmalı tahlil tablosu</small></figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="gizlilik" class="band">
+    <div class="wrap split">
+      <div>
+        <h2>Verileriniz sizin.</h2>
+        <p class="sub">Sağlık bilgisi hassastır; VitaTakip buna göre tasarlandı.</p>
+        <ul class="list">
+          <li><strong>Önce cihazınızda:</strong> kayıtlarınız telefonunuzda tutulur, internet yokken de çalışır.</li>
+          <li><strong>AB'de saklanır:</strong> hesabınızla açık rızanızla Frankfurt'taki veritabanında, yalnızca sizin erişebileceğiniz şekilde eşitlenir.</li>
+          <li><strong>Buluta gitmeyenler:</strong> e-Nabız PDF'leri ve profil fotoğrafınız cihazınızdan çıkmaz.</li>
+          <li><strong>Reklam ve satış yok:</strong> verileriniz üçüncü taraflarla paylaşılmaz; hesabınızı ve tüm kayıtlarınızı Ayarlar'dan kalıcı olarak silebilirsiniz.</li>
+        </ul>
+      </div>
+      <div id="doktorlar">
+        <h2>Doktorlar için</h2>
+        <p class="sub">Hastanızın kayıtlarını düzenli ve tek bakışta görün.</p>
+        <ul class="list">
+          <li><strong>Doktor hesabı:</strong> kayıt olun, size bir doktor kodu verilir; hesabınız onaylandıktan sonra hasta listeniz açılır.</li>
+          <li><strong>Yalnız izinle:</strong> hasta kodunuzla izin verdiğinde ya da davetinizi kabul ettiğinde kayıtlarını salt okunur görürsünüz.</li>
+          <li><strong>Not ve yanıt:</strong> hastanıza not yazın, hasta yanıtlasın; izin geri alınınca erişim hemen kapanır.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="sss">
+    <div class="wrap">
+      <h2>Sık sorulan sorular</h2>
+      <p class="sub">Aklınıza takılan başka bir şey olursa uygulamadaki geri bildirim formundan yazabilirsiniz.</p>
+      <details><summary>VitaTakip ücretli mi?</summary><p>Hayır. VitaTakip ücretsizdir; reklam göstermez ve verilerinizi satmaz.</p></details>
+      <details><summary>VitaTakip tanı koyar mı?</summary><p>Hayır. VitaTakip bir eğitim ve karar destek aracıdır; tanı koymaz, tedavi başlatmaz, reçete düzenlemez. Nihai karar sizi muayene eden hekime aittir.</p></details>
+      <details><summary>Verilerim nerede saklanıyor?</summary><p>Kayıtlarınız önce cihazınızda tutulur; hesabınızla açık rızanızla Avrupa Birliği'ndeki (Frankfurt) bulut veritabanında yalnızca sizin erişebileceğiniz şekilde eşitlenir. e-Nabız PDF'leri ve profil fotoğrafı buluta gönderilmez.</p></details>
+      <details><summary>Doktorum kayıtlarımı nasıl görür?</summary><p>Onaylı doktorunuza Rapor &gt; Doktorum ekranından kodla izin verirsiniz. Doktor yalnızca izin verdiğiniz kayıtları salt okunur görür ve not yazabilir; izni dilediğiniz an geri alırsınız.</p></details>
+      <details><summary>Uygulamayı telefona yükleyebilir miyim?</summary><p>Evet. VitaTakip tarayıcıda çalışır ve "Ana ekrana ekle" ile telefonunuza ya da bilgisayarınıza uygulama gibi yüklenir; internetsiz de açılır.</p></details>
+      <details><summary>e-Nabız tahlil PDF'imi kullanabilir miyim?</summary><p>Evet. e-Nabız'dan indirdiğiniz tahlil PDF'ini yüklediğinizde değerler cihazınızda okunur ve kontrol etmeniz için forma aktarılır; PDF hiçbir sunucuya gönderilmez.</p></details>
+      <p class="note"><strong>Önemli:</strong> VitaTakip tanı koymaz. Takviye başlamadan ya da ilacınızı değiştirmeden önce hekiminize danışın. Acil durumlarda 112'yi arayın.</p>
+    </div>
+  </section>
+
+  <section class="final band">
+    <div class="wrap">
+      <h2>Kayıtlarınızı düzene sokmaya başlayın.</h2>
+      <p class="sub" style="margin-inline:auto">Ücretsiz hesabınızı açın; ilk tahlilinizi ve takviyelerinizi birkaç dakikada ekleyin.</p>
+      <div class="cta"><a class="btn btn-primary" href="../">Uygulamayı aç</a></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>VitaTakip © 2026 · Abdulsamet Kılıç &amp; Bekir Bostancı</span>
+    <span><a href="../">Uygulama</a> · <a href="#gizlilik">Gizlilik</a> · <a href="#sss">SSS</a></span>
+  </div>
+</footer>
+</body>
+</html>

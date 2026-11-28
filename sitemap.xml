@@ -10,4 +10,13 @@
       <image:loc>https://vitatakip.com.tr/img/og-vitatakip.png</image:loc>
     </image:image>
   </url>
+  <url>
+    <loc>https://vitatakip.com.tr/tanitim/</loc>
+    <lastmod>2026-11-28</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <image:image><image:loc>https://vitatakip.com.tr/img/tanitim/ana-sayfa.webp</image:loc></image:image>
+    <image:image><image:loc>https://vitatakip.com.tr/img/tanitim/klinik-analiz.webp</image:loc></image:image>
+    <image:image><image:loc>https://vitatakip.com.tr/img/tanitim/doktor-raporu.webp</image:loc></image:image>
+  </url>
 </urlset>
