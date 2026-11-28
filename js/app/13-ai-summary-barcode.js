@@ -1147,6 +1147,52 @@ window.VitaAIChat = VitaAIChat;
       return m ? m[1] : "";
     }
     window.extractGs1Gtin = extractGs1Gtin;
+
+    /* İlaç karekodu (GS1 DataMatrix, İTS): (01) GTIN 14 · (17) son kullanma YYAAGG · (10) parti · (21) seri.
+       Ham biçimde değişken uzunluklu alanlar GS (\x1d) ile biter; insan okunur biçim "(01)…(17)…(10)…".
+       Son kullanma günü "00" ise ayın son günüdür (GS1 kuralı). Seri numarası saklanmaz (kişiye özgü kutu kimliği). */
+    function vitaGs1Expiry(yymmdd) {
+      const m = String(yymmdd || "").match(/^(\d{2})(\d{2})(\d{2})$/);
+      if (!m) return "";
+      const year = 2000 + Number(m[1]), month = Number(m[2]);
+      if (month < 1 || month > 12) return "";
+      const last = new Date(year, month, 0).getDate();
+      const day = Number(m[3]) === 0 ? last : Math.min(Number(m[3]), last);
+      return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    }
+    function parseVitaGs1(value) {
+      const raw = String(value || "").replace(/^\](?:d2|Q3|C1|e0)/, "").replace(/^[\x1dè]+/, "");
+      const out = { gtin: "", expiry: "", lot: "" };
+      if (/\(\d{2,4}\)/.test(raw)) { // insan okunur
+        raw.replace(/\((\d{2,4})\)\s*([^()]*)/g, (_, ai, v) => {
+          v = v.trim();
+          if (ai === "01") out.gtin = v.replace(/\D/g, "").slice(0, 14);
+          else if (ai === "17") out.expiry = vitaGs1Expiry(v.slice(0, 6));
+          else if (ai === "10") out.lot = v.slice(0, 20);
+          return "";
+        });
+        return out;
+      }
+      const FIXED = { "01": 14, "11": 6, "15": 6, "17": 6 };
+      let i = 0, guard = 0;
+      while (i < raw.length && guard++ < 12) {
+        if (raw[i] === "\x1d") { i++; continue; }
+        const ai = raw.slice(i, i + 2);
+        if (FIXED[ai]) {
+          const v = raw.slice(i + 2, i + 2 + FIXED[ai]);
+          if (ai === "01") out.gtin = v; else if (ai === "17") out.expiry = vitaGs1Expiry(v);
+          i += 2 + FIXED[ai];
+        } else if (ai === "10" || ai === "21") {
+          const end = raw.indexOf("\x1d", i + 2);
+          const v = raw.slice(i + 2, end < 0 ? Math.min(raw.length, i + 22) : Math.min(end, i + 22));
+          if (ai === "10") out.lot = v;
+          i = end < 0 ? i + 2 + v.length : end + 1;
+        } else break; // bilinmeyen alan: güvenli tarafta dur
+      }
+      if (out.lot && !/^[\x21-\x7e]{1,20}$/.test(out.lot)) out.lot = "";
+      return out;
+    }
+    window.parseVitaGs1 = parseVitaGs1;
     function normalizeBarcodeForMatch(value) {
       const digits = String(value || "").replace(/\D/g, "");
       const gs1 = extractGs1Gtin(value);

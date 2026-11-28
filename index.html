@@ -49,12 +49,12 @@
 <!-- Font Awesome 6 CDN -->
 <link rel="preload" href="./vendor/fontawesome/webfonts/fa-solid-900.woff2" as="font" type="font/woff2" crossorigin=""/><!-- Ö12: giriş ekranında simgeler kare görünmesin (yazı tipi tanımı js/lazy-icon-fonts.js ile gelir) -->
 <!-- build:css -->
-<link rel="stylesheet" href="./css/app.css?v=287e6eef07">
-<script defer src="./js/app.0.js?v=287e6eef07"></script>
-<script defer src="./js/app.1.js?v=287e6eef07"></script>
-<script defer src="./js/app.2.js?v=287e6eef07"></script>
-<script defer src="./js/app.3.js?v=287e6eef07"></script>
-<script defer src="./js/app.4.js?v=287e6eef07"></script>
+<link rel="stylesheet" href="./css/app.css?v=21b5a07b5b">
+<script defer src="./js/app.0.js?v=21b5a07b5b"></script>
+<script defer src="./js/app.1.js?v=21b5a07b5b"></script>
+<script defer src="./js/app.2.js?v=21b5a07b5b"></script>
+<script defer src="./js/app.3.js?v=21b5a07b5b"></script>
+<script defer src="./js/app.4.js?v=21b5a07b5b"></script>
 <!-- /build:css -->
 <!-- Chart.js loads only if a trend chart is needed. -->
 <!-- PDF.js loads only when a user selects a PDF for analysis. -->
@@ -2394,6 +2394,9 @@ HL7 FHIR
 <input id="addMedForm" type="hidden" value=""/></div>
 <label class="vsp-field"><span class="vsp-lbl">Barkod <small>(isteğe bağlı)</small></span>
 <input autocomplete="off" id="addMedBarcode" inputmode="numeric" maxlength="32" placeholder="Taranınca otomatik dolar" type="text"/></label>
+<label class="vsp-field"><span class="vsp-lbl">Son kullanma tarihi <small>(karekoddan okunur; isteğe bağlı)</small></span>
+<input id="addMedExpiry" type="date"/></label>
+<input id="addMedLot" type="hidden" value=""/>
 </section>
 <!-- 2) Nasıl alacaksınız? -->
 <fieldset class="vsp-card vsa-dose" id="addMedDoseFieldset">

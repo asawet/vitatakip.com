@@ -21,6 +21,8 @@ Site: https://vitatakip.com.tr
       5. Supabase → Authentication → Emails → Templates → Reset Password: konu ve gövde `supabase/eposta-sablonlari/sifre-sifirlama.html`.
   - Ücretsiz plan 7 gün etkinlik olmazsa projeyi duraklatır: `.github/workflows/supabase-keepalive.yml` günde bir kez çağırır.
   - **Gizli anahtarlar depoya girmez**: Supabase gizli anahtarı yalnız Edge Function ortamında, keepalive bilgileri GitHub Secrets'ta. `.env` dosyaları `.gitignore`'da.
+- **İlaç barkodu (TİTCK):** `data/tr-ilac-barkod.json` — TİTCK "Ruhsatlı Beşeri Tıbbi Ürünler Listesi"nden (~22 bin ruhsatı askıda olmayan ürün: barkod, ad, etken madde, ATC). Yalnız ilaç barkodu okutulunca / ilaç aranınca bir kez iner (açılış önbelleğine girmez), cihazda aranır; ilaç barkodu dış sunucuya gitmez. ATC kodu ilacı sınıfa bağlar (kan sulandırıcı, PPI, ACE/ARB, NSAİİ…): marka adı bilinmese de etkileşim ve böbrek kuralları çalışır. İlaç karekodundan (GS1 DataMatrix) son kullanma tarihi ve parti numarası okunur; Ana Sayfa ilaç kartında gösterilir, 30 gün kala uyarır.
+  - **Aylık güncelleme:** https://www.titck.gov.tr/dinamikmodul/85 adresinden en yeni xlsx'i indirip `node tools/titck-ilac.mjs <dosya.xlsx> <YYYY-AA-GG>` çalıştırın (ek kütüphane gerekmez). Test: `tests/ilac-barkod-titck.mjs`.
 - **Yedekleme:** Ayarlar > "Yedek İndir" bütün kayıtları JSON dosyası olarak verir; başka cihazda/tarayıcıda "Yedekten Geri Yükle" ile aynen geri gelir (`tests/yedek-geri-yukleme.mjs`). Bulut için otomatik yedek yoktur.
 
 ## Cihaza yükleme (APK yok)

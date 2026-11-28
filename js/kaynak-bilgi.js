@@ -132,6 +132,11 @@
         return '<details class="vkb-set-item" data-src-key="' + esc(k) + '"><summary><span>' + esc(labelFor(k)) + '</span><small>' + sourcesFor(k).length + ' kaynak</small><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>' +
           '<div class="vkb-set-body">' + bodyFor(k) + '</div></details>';
       }).join("") +
+      // İlaç barkodu → ad / etken madde / ATC (js/app/18a; data/tr-ilac-barkod.json, tools/titck-ilac.mjs)
+      '<details class="vkb-set-item" data-src-key="ilac-barkod"><summary><span>İlaç barkod ve sınıf listesi</span><small>1 kaynak</small><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>' +
+      '<div class="vkb-set-body"><p class="vkb-sum">İlaç kutusu okutulduğunda ad, etken madde ve ATC kodu (ilaç sınıfı) Türkiye İlaç ve Tıbbi Cihaz Kurumu\'nun ' +
+      '<b>Ruhsatlı Beşeri Tıbbi Ürünler Listesi</b>\'nden gelir (ruhsatı askıda olmayan ürünler; liste her ay güncellenir). Liste cihazınızda aranır; ilaç barkodu hiçbir sunucuya gönderilmez. ' +
+      'Kaynak: titck.gov.tr · Ruhsatlı Ürünler Listesi.</p></div></details>' +
       (version() ? '<p class="vkb-foot"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Eşikler: <b>' + esc(version()) + '</b> · PubMed doğrulamalı. Kaynaklar bilgi içindir; karar hekiminizindir.</p>' : "");
   }
 

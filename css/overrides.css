@@ -533,3 +533,10 @@ html.vl-pending #vitaLegalOnboarding { position: fixed; inset: 0; z-index: 10001
 #vitaLegalOnboarding .vl-btn { min-height: 46px; width: 100%; border: 0; border-radius: 14px; font-size: 14px; font-weight: 900; color: #fff; background: linear-gradient(90deg,#0f766e,#0d9488); cursor: pointer; transition: opacity .2s, transform .1s; }
 #vitaLegalOnboarding .vl-btn:active:not(:disabled) { transform: scale(.98); }
 #vitaLegalOnboarding .vl-btn:disabled { opacity: .4; cursor: not-allowed; filter: grayscale(.4); }
+/* İlaç kartında son kullanma tarihi (js/app/18a: vitaMedExpiryInfo) */
+.vtm-skt { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 800; background: #f1f5f9; color: #475569; white-space: nowrap; }
+.vtm-skt.is-soon { background: #fef3c7; color: #92400e; }
+.vtm-skt.is-expired { background: #ffe4e6; color: #9f1239; }
+html[data-theme="dark"] .vtm-skt { background: rgba(148,163,184,.14); color: #cbd5e1; }
+html[data-theme="dark"] .vtm-skt.is-soon { background: rgba(245,158,11,.16); color: #fcd34d; }
+html[data-theme="dark"] .vtm-skt.is-expired { background: rgba(244,63,94,.16); color: #fda4af; }

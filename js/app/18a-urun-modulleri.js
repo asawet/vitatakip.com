@@ -4,8 +4,10 @@
    - Ayrı öğrenilmiş barkod önbelleği: vita_custom_supplement_barcodes ↔ vita_custom_medication_barcodes
    - Ayrı kullanıcı kaydı: vitatakip_supplements_<hesap> ↔ vitatakip_medications_<hesap> (+ vitatakip_med_taken_<hesap>)
    Barkod okuyucu hangi modülden açıldıysa (mode) YALNIZCA o modülün önbelleğinde ve kataloğunda arar.
-   Kademeli arama: 1) modül önbelleği 2) modül kataloğu 3) Open Food Facts / Open Products Facts (yalnızca takviye)
-                   4) 869 önekinden firma tahmini 5) Gemini (yalnızca anahtar varsa; ilaçta veri paylaşım onayı da gerekir)
+   Kademeli arama: 1) modül önbelleği 2) modül kataloğu 2b) ilaçta TİTCK ruhsatlı ilaç listesi (barkod → ad, etken, ATC;
+                   cihazda aranır) 3) Open Food Facts / Open Products Facts (yalnızca takviye) 4) 869 önekinden firma tahmini
+                   5) Gemini (yalnızca anahtar varsa; ilaçta veri paylaşım onayı da gerekir)
+   İlaç karekodundan (GS1 DataMatrix) son kullanma tarihi ve parti numarası da okunur (parseVitaGs1, js/app/13).
    ========================================================================= */
     const VITA_PRODUCT_MODES = {
       supplement: { catalogUrl: "./data/tr-supplements.json", cacheKey: "vita_custom_supplement_barcodes", label: "takviye", catalogLabel: "Türkiye takviye kataloğu" },
@@ -46,7 +48,9 @@
       const gtin = typeof window.extractGs1Gtin === "function" ? window.extractGs1Gtin(raw) : "";
       const digits = gtin || raw.replace(/\D/g, "");
       if (!vitaIsValidGtin(digits.length === 13 || digits.length === 14 || digits.length === 12 || digits.length === 8 ? digits : "")) return "";
-      return vitaBarcodeKey(digits);
+      const key = vitaBarcodeKey(digits);
+      if (gtin) rememberVitaGs1(raw, key); // ilaç karekodu: son kullanma tarihi / parti numarası
+      return key;
     }
     window.vitaIsValidGtin = vitaIsValidGtin;
     window.vitaAcceptScannedCode = vitaAcceptScannedCode;
@@ -59,6 +63,90 @@
       if (key.length === 12) return "0" + key;
       return key.length > 13 ? key.slice(-13) : key;
     }
+
+    /* ---------- ATC kodundan ilaç sınıfı: etkileşim ve böbrek kuralları markadan bağımsız çalışsın (js/app/08) ----------
+       Kodlar profil hızlı seçimindeki sınıflarla aynıdır; "nsaid" böbrek kuralında (NSAİİ / RAAS) kullanılır. */
+    const VITA_ATC_CLASSES = [
+      { re: /^H03AA/, code: "levothyroxine", label: "Tiroid hormonu" },
+      { re: /^B01A[ACEF]/, code: "blood_thinner", label: "Kan sulandırıcı" },
+      { re: /^A02BC/, code: "ppi", label: "Mide koruyucu (PPI)" },
+      { re: /^A10B[AD]/, code: "metformin", label: "Diyabet (metformin)", etken: /metformin/ },
+      { re: /^J01/, code: "antibiotic", label: "Antibiyotik" },
+      { re: /^C03/, code: "diuretic", label: "İdrar söktürücü (diüretik)" },
+      { re: /^C10(AA|B)/, code: "statin", label: "Kolesterol (statin)" },
+      { re: /^C09/, code: "ace_arb", label: "Tansiyon (ACE / ARB)" },
+      { re: /^M05B[AB]/, code: "bisphosphonate", label: "Kemik erimesi (bisfosfonat)" },
+      { re: /^M01A/, code: "nsaid", label: "Ağrı kesici (NSAİİ)" }
+    ];
+    // Kombine tansiyon ilaçlarındaki idrar söktürücü (ör. ATC C09DA + hidroklorotiyazid) etken maddeden tanınır
+    const VITA_DIURETIC_ACTIVE = /tiyazid|tiazid|indapamid|furosemid|torasemid|spironolakton|eplerenon|klortalidon/;
+    function vitaAtcToClasses(atc, etkenMadde) {
+      const a = String(atc || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const e = vitaFold(etkenMadde);
+      const out = [];
+      VITA_ATC_CLASSES.forEach(c => { if (a && c.re.test(a) && (!c.etken || c.etken.test(e))) out.push(c); });
+      if (e && VITA_DIURETIC_ACTIVE.test(e) && !out.some(c => c.code === "diuretic")) out.push(VITA_ATC_CLASSES.find(c => c.code === "diuretic"));
+      return out;
+    }
+    window.vitaAtcToClasses = vitaAtcToClasses;
+
+    /* ---------- TİTCK ruhsatlı ilaç listesi: barkod → ürün adı, etken madde, ATC (data/tr-ilac-barkod.json; tools/titck-ilac.mjs)
+       ~22 bin ürün (~400 KB sıkıştırılmış). Açılışta İNMEZ: yalnız ilaç barkodu okutulunca / ilaç aranınca bir kez yüklenir.
+       Adres parçalı yazılır ki derleme onu açılış önbelleğine koymasın; ilk kullanımdan sonra servis çalışanı saklar.
+       Liste cihazda aranır: ilaç barkodu hiçbir dış sunucuya gönderilmez. */
+    const VITA_TITCK_URL = "./data/" + "tr-ilac-barkod.json";
+    let vitaTitck = null, vitaTitckPromise = null;
+    function loadVitaTitck() {
+      if (vitaTitck) return Promise.resolve(vitaTitck);
+      if (!vitaTitckPromise) {
+        vitaTitckPromise = (typeof fetch === "function" ? fetch(VITA_TITCK_URL) : Promise.reject(new Error("fetch yok")))
+          .then(response => (response.ok ? response.json() : Promise.reject(new Error(`HTTP ${response.status}`))))
+          .then(json => {
+            const byKey = new Map();
+            const items = (Array.isArray(json && json.r) ? json.r : []).map(row => {
+              const cls = vitaAtcToClasses(row[3], row[2]);
+              const it = { barcode: String(row[0] || ""), urunAdi: String(row[1] || ""), etkenMadde: String(row[2] || ""), atc: String(row[3] || ""), kategori: cls[0] ? cls[0].label : "", mode: "medication", _source: "titck" };
+              it._key = vitaBarcodeKey(it.barcode);
+              if (it._key && !byKey.has(it._key)) byKey.set(it._key, it);
+              return it;
+            }).filter(it => it.urunAdi);
+            vitaTitck = { items, byKey, meta: (json && json._meta) || {}, folded: false };
+            backfillVitaMedicationAtc();
+            return vitaTitck;
+          })
+          .catch(error => { vitaTitckPromise = null; console.warn("[VitaTakip] TİTCK ilaç listesi okunamadı:", error?.message || error); return null; });
+      }
+      return vitaTitckPromise;
+    }
+    function vitaTitckSourceLabel() {
+      const d = vitaTitck && vitaTitck.meta && vitaTitck.meta.listeTarihi;
+      return `TİTCK ruhsatlı ilaç listesi${d ? ` (${d.split("-").reverse().join(".")})` : ""}`;
+    }
+    window.loadVitaTitck = loadVitaTitck;
+    /* Barkodu olup ATC'si bilinmeyen kayıtlı ilaçlar, liste yüklenince sınıfını kazanır (eski kayıtlar ve önbellekten eklenenler). */
+    function backfillVitaMedicationAtc() {
+      if (!vitaTitck || typeof state === "undefined" || !state || !Array.isArray(state.medications)) return;
+      let changed = false;
+      state.medications.forEach(m => {
+        if (m.atc || !m.barcode) return;
+        const hit = vitaTitck.byKey.get(vitaBarcodeKey(m.barcode));
+        if (hit && hit.atc) { m.atc = hit.atc; if (!m.etkenMadde) m.etkenMadde = hit.etkenMadde; if (!m.kategori) m.kategori = hit.kategori; changed = true; }
+      });
+      if (changed && typeof saveState === "function") saveState();
+    }
+
+    /* ---------- İlaç karekodu (GS1 DataMatrix): son kullanma tarihi ve parti numarası ----------
+       Karekod okununca çözümlenen bilgi, aynı barkodun araması için kısa süre saklanır (İlaç Ekle sayfası doldurur). */
+    let vitaLastGs1 = null;
+    function rememberVitaGs1(raw, key) {
+      const info = typeof window.parseVitaGs1 === "function" ? window.parseVitaGs1(raw) : null;
+      if (info && key && (info.expiry || info.lot)) vitaLastGs1 = { key, expiry: info.expiry, lot: info.lot, at: Date.now() };
+    }
+    function takeVitaGs1(key) {
+      const g = vitaLastGs1;
+      return g && g.key === key && Date.now() - g.at < 5 * 60 * 1000 ? g : null;
+    }
+    window.takeVitaGs1 = takeVitaGs1;
 
     /* ---------- 1) Gömülü kataloglar (her modülün kendi JSON dosyası) ---------- */
     const vitaCatalogCache = { supplement: null, medication: null };
@@ -116,7 +204,7 @@
       if (!code || !name) return false;
       const cache = readVitaBarcodeCache(mode);
       const fields = mode === "medication"
-        ? ["etkenMadde", "kategori", "form"]
+        ? ["etkenMadde", "kategori", "form", "atc"]
         : ["marka", "etkenMadde", "form", "dozaj", "kutuAdedi", "gunlukDoz", "zamanBloku", "aclikDurumu"];
       const entry = { urunAdi: name, learnedAt: Date.now() };
       fields.forEach(f => {
@@ -142,10 +230,16 @@
         ...it, barcode: code, mode, _source: "cache", _key: code, _fold: vitaFold([it.urunAdi, it.marka, it.etkenMadde, it.kategori].filter(Boolean).join(" "))
       }));
       const pool = [...cached, ...getVitaCatalogSync(mode).map(it => ({ ...it, _source: "catalog" }))];
+      // İlaç: TİTCK listesi yüklendiyse o da aranır (adlar bir kez katlanır; ~22 bin ürün)
+      if (mode === "medication" && vitaTitck) {
+        if (!vitaTitck.folded) { vitaTitck.items.forEach(it => { it._nameFold = vitaFold(it.urunAdi); it._fold = it._nameFold + " " + vitaFold(it.etkenMadde); }); vitaTitck.folded = true; }
+        vitaTitck.items.forEach(it => pool.push(it));
+      }
+      const rank = it => (it._source === "cache" ? 0 : it._source === "catalog" ? 1 : 2);
       const scored = [];
       pool.forEach(it => {
         let score = 0;
-        const nameFold = vitaFold(it.urunAdi);
+        const nameFold = it._nameFold || vitaFold(it.urunAdi);
         if (nameFold.startsWith(q)) score = 4;
         else if (terms.every(t => it._fold.includes(t))) score = nameFold.includes(terms[0]) ? 3 : 2;
         if (digits.length >= 4 && String(it._key || "").includes(digits.replace(/^0+/, ""))) score = Math.max(score, 3);
@@ -153,7 +247,7 @@
       });
       const seen = new Set();
       return scored
-        .sort((a, b) => b.score - a.score || (a.it._source === "cache" ? -1 : 1))
+        .sort((a, b) => b.score - a.score || rank(a.it) - rank(b.it))
         .map(x => x.it)
         .filter(it => { const k = vitaFold(it.urunAdi); if (seen.has(k)) return false; seen.add(k); return true; })
         .slice(0, limit);
@@ -256,15 +350,24 @@
       const key = vitaBarcodeKey(rawBarcode);
       if (!key) return { found: false, invalid: true, steps: [] };
       const steps = [];
+      // İlaçta TİTCK listesi baştan yüklenir: önbellekten/katalogdan bulunan ilaç da ATC kodunu (ilaç sınıfı) buradan alır
+      const titck = mode === "medication" ? await loadVitaTitck() : null;
+      const titckHit = titck ? titck.byKey.get(key) : null;
+      const withAtc = item => (titckHit ? { ...item, atc: item.atc || titckHit.atc, etkenMadde: item.etkenMadde || titckHit.etkenMadde, kategori: item.kategori || titckHit.kategori } : item);
       // 1) Bu modülün öğrenilmiş barkodları
       const cached = readVitaBarcodeCache(mode)[key];
       steps.push("cache");
-      if (cached && cached.urunAdi) return { found: true, mode, barcode: key, item: { ...cached }, source: "cache", sourceLabel: "Bu cihazda daha önce kaydettiğiniz ürün", steps };
+      if (cached && cached.urunAdi) return { found: true, mode, barcode: key, item: withAtc({ ...cached }), source: "cache", sourceLabel: "Bu cihazda daha önce kaydettiğiniz ürün", steps };
       // 2) Bu modülün gömülü kataloğu
       steps.push("catalog");
       const catalog = await loadVitaCatalog(mode);
       const hit = catalog.find(it => it._key && it._key === key);
-      if (hit) return { found: true, mode, barcode: key, item: { ...hit }, source: "catalog", sourceLabel: VITA_PRODUCT_MODES[mode].catalogLabel, steps };
+      if (hit) return { found: true, mode, barcode: key, item: withAtc({ ...hit }), source: "catalog", sourceLabel: VITA_PRODUCT_MODES[mode].catalogLabel, steps };
+      // 2b) İlaç: TİTCK ruhsatlı ilaç listesi (cihazda aranır)
+      if (mode === "medication") {
+        steps.push("titck");
+        if (titckHit) return { found: true, mode, barcode: key, item: { ...titckHit }, source: "titck", sourceLabel: vitaTitckSourceLabel(), steps };
+      }
       // 3) Ücretsiz açık katalog — yalnızca takviye (ilaç barkodu sağlık verisi olduğu için dış kataloğa gönderilmez)
       if (mode === "supplement" && options.openFacts !== false) {
         steps.push("openfacts");
@@ -362,10 +465,31 @@
         dose: Number.isFinite(dose) && dose > 0 ? Math.min(100, Math.round(dose * 100) / 100) : 1,
         unit: String(raw.unit || "").trim().slice(0, 16),
         aclikDurumu: String(raw.aclikDurumu || "").trim().slice(0, 60),
+        // TİTCK ATC kodu (ilaç sınıfı → etkileşim kuralları), karekoddan / elle son kullanma tarihi ve parti numarası
+        atc: /^[A-Z]\d{2}[A-Z0-9]{0,4}$/.test(String(raw.atc || "")) ? String(raw.atc) : "",
+        skt: /^\d{4}-\d{2}-\d{2}$/.test(String(raw.skt || "")) ? String(raw.skt) : "",
+        lot: String(raw.lot || "").replace(/[^\w\-./]/g, "").slice(0, 20),
         addedAt: Number(raw.addedAt) > 0 ? Number(raw.addedAt) : Date.now()
       };
     }
     window.normalizeVitaMedication = normalizeVitaMedication;
+
+    /* Son kullanma tarihi: "03/2027" biçimi ve durum (geçti / 30 gün içinde / uygun) */
+    function vitaFormatExpiry(iso) {
+      const m = String(iso || "").match(/^(\d{4})-(\d{2})-\d{2}$/);
+      return m ? `${m[2]}/${m[1]}` : "";
+    }
+    function vitaMedExpiryInfo(med) {
+      if (!med || !med.skt) return null;
+      const end = new Date(med.skt + "T23:59:59");
+      if (isNaN(end)) return null;
+      const days = Math.ceil((end - Date.now()) / 86400000);
+      const state = days < 0 ? "expired" : days <= 30 ? "soon" : "ok";
+      const text = state === "expired" ? `Son kullanma tarihi geçti (${vitaFormatExpiry(med.skt)})`
+        : state === "soon" ? `Son kullanma: ${days} gün kaldı (${vitaFormatExpiry(med.skt)})` : `SKT ${vitaFormatExpiry(med.skt)}`;
+      return { state, days, text };
+    }
+    window.vitaMedExpiryInfo = vitaMedExpiryInfo;
 
     function frequencyFromRxRecord(rec) {
       if (!rec) return { frequency: "gunde1", times: ["Sabah"] };
@@ -491,6 +615,7 @@
       if (existing) {
         Object.assign(existing, {
           barcode: med.barcode || existing.barcode, etkenMadde: med.etkenMadde || existing.etkenMadde, kategori: med.kategori || existing.kategori,
+          atc: med.atc || existing.atc || "", skt: med.skt || existing.skt || "", lot: med.lot || existing.lot || "",
           form: med.form || existing.form || "", unit: med.unit || existing.unit || "", aclikDurumu: med.aclikDurumu || existing.aclikDurumu || "",
           ...(options.keepSchedule ? {} : { frequency: med.frequency, clocks: med.clocks, times: med.times, weekday: med.weekday, days: med.days, dose: med.dose })
         });
@@ -582,7 +707,7 @@
                     <input id="${id}" type="checkbox" class="h-5 w-5 rounded cursor-pointer flex-shrink-0" ${r.taken ? "checked" : ""} data-med-id="${esc(r.med.id)}" data-dose="${esc(r.dose)}" aria-label="${esc(r.med.name)} ${esc(r.dose)}: aldım" title="Aldım" onchange="setVitaMedicationDoseTaken(this.dataset.medId, this.dataset.dose, this.checked)"/>
                     <label class="vsc-main" for="${id}">
                       <span class="vsc-title"><b class="vsc-name ${r.taken ? "line-through text-slate-400" : "text-navy-900"}">${esc(r.med.name)}</b><button type="button" class="vtm-info" aria-label="${esc(r.med.name)}: nasıl kullanılır?" title="Nasıl kullanılır?" onclick="event.preventDefault(); openVitaUsageInfo(this, 'med', ${esc(JSON.stringify(r.med.id))})">!</button></span>
-                      <span class="vsc-meta"><i class="fa-regular fa-clock" aria-hidden="true"></i>${esc(r.dose)}${r.med.frequency === "haftada1" ? " · haftalık" : ""}${r.med.frequency === "plan" && r.med.days?.length ? ` · ${esc(vitaMedDaysLabel(r.med.days))}` : ""}${r.med.unit ? ` · ${esc(`${r.med.dose || 1} ${r.med.unit}`)}` : ""}${r.med.aclikDurumu ? `<span class="vsc-hunger vsc-hunger--${/aç karnına/i.test(r.med.aclikDurumu) ? "empty" : (/tok|yemek/i.test(r.med.aclikDurumu) ? "full" : "any")}">${esc(r.med.aclikDurumu)}</span>` : ""}${r.taken ? " · aldım" : ""}</span>
+                      <span class="vsc-meta"><i class="fa-regular fa-clock" aria-hidden="true"></i>${esc(r.dose)}${r.med.frequency === "haftada1" ? " · haftalık" : ""}${r.med.frequency === "plan" && r.med.days?.length ? ` · ${esc(vitaMedDaysLabel(r.med.days))}` : ""}${r.med.unit ? ` · ${esc(`${r.med.dose || 1} ${r.med.unit}`)}` : ""}${r.med.aclikDurumu ? `<span class="vsc-hunger vsc-hunger--${/aç karnına/i.test(r.med.aclikDurumu) ? "empty" : (/tok|yemek/i.test(r.med.aclikDurumu) ? "full" : "any")}">${esc(r.med.aclikDurumu)}</span>` : ""}${r.taken ? " · aldım" : ""}${(() => { const x = vitaMedExpiryInfo(r.med); return x ? `<span class="vtm-skt is-${x.state}"${x.state === "ok" ? "" : ` role="note"`}><i class="fa-solid ${x.state === "ok" ? "fa-calendar-check" : "fa-triangle-exclamation"}" aria-hidden="true"></i>${esc(x.text)}</span>` : ""; })()}</span>
                     </label>
                     <button type="button" class="vsc-del" title="İlacı listeden çıkar" aria-label="${esc(r.med.name)} listeden çıkar" onclick="confirmRemoveVitaMedication(${esc(JSON.stringify(r.med.id))})"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
                   </div>
@@ -600,11 +725,24 @@
         const parts = [];
         if (prn.length) parts.push(`Gerektiğinde: ${prn.join(", ")}`);
         if (weeklyOther.length) parts.push(`Haftalık: ${weeklyOther.join(", ")}`);
+        // Son kullanma tarihi geçen / 30 gün içinde dolan ilaçlar (bugün dozu olmayanlar dahil)
+        const expiring = meds.map(m => ({ m, x: vitaMedExpiryInfo(m) })).filter(o => o.x && o.x.state !== "ok");
+        if (expiring.length) parts.push(`⚠ Son kullanma: ${expiring.map(o => `${o.m.name} (${o.x.state === "expired" ? "geçti" : `${o.x.days} gün`})`).join(", ")}`);
         note.textContent = parts.join(" · ");
         note.classList.toggle("hidden", !parts.length);
       }
     }
     window.renderTodayMedications = renderTodayMedications;
+
+    /* Barkodla eklenmiş ama sınıfı (ATC) bilinmeyen ilaç varsa TİTCK listesi arka planda bir kez yüklenir; sınıf işlenince
+       etkileşim kuralları o ilaç için de çalışır (backfillVitaMedicationAtc). Böyle ilaç yoksa liste hiç inmez. */
+    function maybeLoadVitaTitckForMeds() {
+      try {
+        if (!vitaTitck && typeof state !== "undefined" && state && Array.isArray(state.medications) && state.medications.some(m => m.barcode && !m.atc)) loadVitaTitck();
+      } catch (_) {}
+    }
+    setTimeout(maybeLoadVitaTitckForMeds, 6000);
+    document.addEventListener("vita:cloud-pulled", () => setTimeout(maybeLoadVitaTitckForMeds, 1500));
 
     function markVitaMedicationBlockTaken(block) {
       getTodayVitaMedicationDoses().filter(r => vitaBlockFromClock(r.dose) === block && !r.taken).forEach(r => {
@@ -686,6 +824,14 @@
     window.openAddMedicationModal = openAddMedicationModal;
     window.closeAddMedicationModal = closeAddMedicationModal;
 
+    /* Karekoddan okunan son kullanma tarihi / parti numarası İlaç Ekle formuna yazılır; durum kutusu için kısa not döner. */
+    function applyVitaGs1ToForm(gs1) {
+      const exp = vitaMedEl("addMedExpiry"), lot = vitaMedEl("addMedLot");
+      if (exp && gs1.expiry) exp.value = gs1.expiry;
+      if (lot) lot.value = gs1.lot || "";
+      const parts = [gs1.expiry ? `son kullanma ${vitaFormatExpiry(gs1.expiry)}` : "", gs1.lot ? `parti ${gs1.lot}` : ""].filter(Boolean);
+      return parts.length ? `<span class="vam-src"><i class="fa-solid fa-barcode" aria-hidden="true"></i> Karekoddan okundu: ${escapeHtmlText(parts.join(" · "))}</span>` : "";
+    }
     function setAddMedStatus(html, tone = "info") {
       const box = vitaMedEl("addMedStatus");
       if (!box) return;
@@ -705,6 +851,8 @@
       if (text.length < 2) { clearAddMedSuggest(); return; }
       const digits = text.replace(/\D/g, "");
       const looksLikeBarcode = digits.length >= 8 && digits.length >= text.replace(/\s/g, "").length - 1;
+      // TİTCK listesi ilk aramada iner; inince (kullanıcı hâlâ aynı şeyi arıyorsa) öneriler yenilenir
+      if (!vitaTitck) loadVitaTitck().then(t => { const inp = vitaMedEl("addMedSearchInput"); if (t && inp && inp.value.trim() === text) addMedSearch(text); });
       vitaMedSuggestions = searchVitaProducts("medication", text, 6);
       const esc = v => escapeHtmlText(v);
       let rows = looksLikeBarcode
@@ -753,8 +901,8 @@
     function applyVitaMedicationCatalogName(name) {
       const item = searchVitaProducts("medication", name, 1)[0];
       if (!item || vitaFold(item.urunAdi) !== vitaFold(name)) return;
-      vitaMedLookup = item.barcode ? { found: true, source: item._source, barcode: vitaBarcodeKey(item.barcode) } : null;
-      applyAddMedItem(item, { barcode: vitaBarcodeKey(item.barcode), sourceLabel: item._source === "cache" ? "Daha önce eklediğiniz ilaç" : VITA_PRODUCT_MODES.medication.catalogLabel });
+      vitaMedLookup = { found: true, source: item._source, barcode: vitaBarcodeKey(item.barcode), item };
+      applyAddMedItem(item, { barcode: vitaBarcodeKey(item.barcode), sourceLabel: item._source === "cache" ? "Daha önce eklediğiniz ilaç" : item._source === "titck" ? vitaTitckSourceLabel() : VITA_PRODUCT_MODES.medication.catalogLabel });
     }
     window.applyVitaMedicationCatalogName = applyVitaMedicationCatalogName;
 
@@ -767,8 +915,12 @@
       setAddMedStatus(`<i class="fa-solid fa-circle-notch fa-spin"></i> Barkod ${escapeHtmlText(key)} ilaç listesinde aranıyor…`, "info");
       const result = await lookupVitaBarcode("medication", key);
       vitaMedLookup = result;
+      // İlaç karekodu okunduysa son kullanma tarihi ve parti numarası forma işlenir (ilaç listede bulunmasa da)
+      const gs1 = takeVitaGs1(key);
+      const gs1Note = gs1 ? applyVitaGs1ToForm(gs1) : "";
       if (result.found) {
         applyAddMedItem(result.item, { barcode: key, sourceLabel: result.sourceLabel, verifyHint: result.verifyHint, guess: result.guess });
+        if (gs1Note) { const box = vitaMedEl("addMedStatus"); if (box) box.insertAdjacentHTML("beforeend", gs1Note); }
         if (navigator.vibrate) { try { navigator.vibrate(60); } catch (_) {} }
         return result;
       }
@@ -799,8 +951,8 @@
         const item = vitaMedSuggestions[Number(pick.dataset.medPick)];
         clearAddMedSuggest();
         if (item) {
-          vitaMedLookup = item.barcode ? { found: true, source: item._source, barcode: vitaBarcodeKey(item.barcode) } : null;
-          applyAddMedItem(item, { barcode: vitaBarcodeKey(item.barcode), sourceLabel: item._source === "cache" ? "Daha önce eklediğiniz ilaç" : VITA_PRODUCT_MODES.medication.catalogLabel });
+          vitaMedLookup = { found: true, source: item._source, barcode: vitaBarcodeKey(item.barcode), item };
+          applyAddMedItem(item, { barcode: vitaBarcodeKey(item.barcode), sourceLabel: item._source === "cache" ? "Daha önce eklediğiniz ilaç" : item._source === "titck" ? vitaTitckSourceLabel() : VITA_PRODUCT_MODES.medication.catalogLabel });
         }
         return;
       }
@@ -840,9 +992,17 @@
       const catalogItem = searchVitaProducts("medication", name, 1)[0];
       const sameName = catalogItem && vitaFold(catalogItem.urunAdi) === vitaFold(name) ? catalogItem : null;
       const typedActive = String(vitaMedEl("addMedActive")?.value || "").trim();
+      // ATC (ilaç sınıfı): aranıp seçilen / okutulan ilaçtan, yoksa TİTCK listesinde barkod ya da birebir adla
+      const picked = vitaMedLookup && vitaMedLookup.found && vitaMedLookup.item && (!barcode || vitaMedLookup.barcode === barcode) && vitaFold(vitaMedLookup.item.urunAdi) === vitaFold(name) ? vitaMedLookup.item : null;
+      const nameFold = vitaFold(name);
+      const titckItem = vitaTitck ? ((barcode && vitaTitck.byKey.get(barcode)) || vitaTitck.items.find(it => (it._nameFold || vitaFold(it.urunAdi)) === nameFold)) : null;
+      const atc = picked?.atc || titckItem?.atc || "";
+      const atcLabel = (vitaAtcToClasses(atc, typedActive || picked?.etkenMadde || titckItem?.etkenMadde)[0] || {}).label || "";
       const med = addVitaMedication({
-        name, barcode, ...schedule,
-        etkenMadde: typedActive || sameName?.etkenMadde || rule?.etkenMadde || "", kategori: sameName?.kategori || rule?.kategori || "",
+        name, barcode, ...schedule, atc,
+        skt: String(vitaMedEl("addMedExpiry")?.value || ""), lot: String(vitaMedEl("addMedLot")?.value || ""),
+        etkenMadde: typedActive || sameName?.etkenMadde || picked?.etkenMadde || titckItem?.etkenMadde || rule?.etkenMadde || "",
+        kategori: sameName?.kategori || rule?.kategori || picked?.kategori || titckItem?.kategori || atcLabel || "",
         form: String(vitaMedEl("addMedForm")?.value || "").trim(),
         dose: Number(vitaMedEl("addMedDose")?.value) || 1,
         unit: vitaMedEl("addMedUnit")?.value || "",

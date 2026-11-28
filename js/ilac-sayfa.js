@@ -102,7 +102,7 @@
 
   function reset() {
     st = { freq: "daily", days: new Set(ALL_DAYS), vakits: { "Sabah": DEFAULT_CLOCK["Sabah"] }, hungerTouched: false };
-    ["addMedName", "addMedActive", "addMedForm", "addMedBarcode", "addMedSearchInput"].forEach(function (id) { var el = $(id); if (el) el.value = ""; });
+    ["addMedName", "addMedActive", "addMedForm", "addMedBarcode", "addMedSearchInput", "addMedExpiry", "addMedLot"].forEach(function (id) { var el = $(id); if (el) el.value = ""; });
     var d = $("addMedDose"); if (d) d.value = "1";
     var u = $("addMedUnit"); if (u) u.value = "tablet";
     var h = $("addMedHunger"); if (h) { h.querySelectorAll("option[data-dynamic]").forEach(function (o) { o.remove(); }); h.value = ""; }

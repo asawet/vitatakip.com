@@ -435,6 +435,17 @@ function applyParsedPdfValues() {
         }
       });
 
+      // İlaç listesindeki her ilacın ATC kodu / etken maddesi (TİTCK) sınıfa çevrilir: marka adı bilinmese de
+      // etkileşim ve böbrek kuralları çalışır (js/app/18a vitaAtcToClasses).
+      if (typeof window.vitaAtcToClasses === "function") {
+        (Array.isArray(state.medications) ? state.medications : []).forEach(med => {
+          window.vitaAtcToClasses(med && med.atc, med && med.etkenMadde).forEach(cls => {
+            activeCodes.add(cls.code);
+            if (!matchedLabelsByCode[cls.code]) matchedLabelsByCode[cls.code] = `${cls.label} (${med.name})`;
+          });
+        });
+      }
+
       return {
         activeCodes: Array.from(activeCodes),
         customMeds,
@@ -1573,7 +1584,7 @@ function applyParsedPdfValues() {
       {
         id: "KIDNEY_MED_NSAID_OR_RAAS",
         drugCode: "nsaid_raas",
-        aliasCodes: ["ace_arb"], // profildeki hızlı seçim "Tansiyon ACE / ARB" bu kurala bağlanır
+        aliasCodes: ["ace_arb", "nsaid"], // profil hızlı seçimi "Tansiyon ACE / ARB" ve ATC'den tanınan ACE/ARB ile NSAİİ (M01A) bu kurala bağlanır
         drugLabel: "NSAİİ Ağrı Kesici veya ACEİ/ARB Tansiyon İlacı",
         keywords: ["ibuprofen", "naproksen", "diklofenak", "ketoprofen", "meloksikam", "deksketoprofen", "arveles", "majezik", "voltaren", "apranax", "brufen", "advil", "dolorex", "ramipril", "enalapril", "lisinopril", "perindopril", "valsartan", "losartan", "kandesartan", "telmisartan", "irbesartan", "delix", "cozaar", "atacand", "micardis"],
         evaluate: function (creatinine, egfr, gender) {
