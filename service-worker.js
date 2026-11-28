@@ -1,16 +1,17 @@
 /* VitaTakip servis çalışanı — çevrimdışı açılış ve hızlı önbellek.
    Sunucu yoktur; yalnızca bu sitenin kendi dosyaları önbelleğe alınır. Kullanıcı verileri (localStorage/IndexedDB)
    burada tutulmaz. CACHE_VERSION ve CORE_FILES `node tools/build.mjs` ile otomatik güncellenir. */
-const CACHE_VERSION = 'vitatakip-a9f2ca9a08';
+const CACHE_VERSION = 'vitatakip-287e6eef07';
 const CORE_FILES = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./css/app.css?v=a9f2ca9a08",
-  "./js/app.1.js?v=a9f2ca9a08",
-  "./js/app.2.js?v=a9f2ca9a08",
-  "./js/app.3.js?v=a9f2ca9a08",
-  "./js/app.4.js?v=a9f2ca9a08",
+  "./css/app.css?v=287e6eef07",
+  "./js/app.0.js?v=287e6eef07",
+  "./js/app.1.js?v=287e6eef07",
+  "./js/app.2.js?v=287e6eef07",
+  "./js/app.3.js?v=287e6eef07",
+  "./js/app.4.js?v=287e6eef07",
   "./icons/apple-touch-icon.png",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
@@ -95,6 +96,15 @@ self.addEventListener('fetch', event => {
 
   // Sayfa: önce ağ (en fazla NAV_TIMEOUT_MS), yavaş/yoksa anında önbellekteki sayfa
   if (req.mode === 'navigate') {
+    // Uygulamanın kendisi (kök / index.html) değilse (ör. /tanitim/) index.html yedeği KULLANILMAZ: yavaş ağda tanıtım
+    // sayfası yerine uygulama açılmasın. Bu sayfalar önce ağdan, çevrimdışıyken yalnız kendi önbellek kopyasından gelir.
+    const scopePath = new URL(self.registration.scope).pathname;
+    const isApp = url.pathname === scopePath || url.pathname === scopePath + 'index.html';
+    if (!isApp) {
+      event.respondWith(fetch(req).then(res => putInCache(url.search ? new Request(url.origin + url.pathname) : req, res))
+        .catch(async () => (await caches.match(req, { ignoreSearch: true })) || Response.error()));
+      return;
+    }
     event.respondWith((async () => {
       const cached = (await caches.match(req, { ignoreSearch: true })) || (await caches.match('./index.html')) || (await caches.match('./'));
       // Sayfa sorgu dizesi olmadan saklanır (şifre sıfırlama bağlantısının token_hash'i önbelleğe yazılmaz)

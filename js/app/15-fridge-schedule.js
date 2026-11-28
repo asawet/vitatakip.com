@@ -273,7 +273,7 @@ function renderFridgeScheduleSheet() {
           && normalizeGeminiApiKeyInput("  AQ.abc.def-ghi_jkl0123456789\r\n") === "AQ.abc.def-ghi_jkl0123456789");
         check("Boşluklu veya geçersiz karakterli anahtar reddedilir", !checkGeminiApiKeyFormat("AIzaSy A1b2C3d4E5f6G7h8I9j0K-L_mNoPqRs").ok && !checkGeminiApiKeyFormat("AQ.abc/def+ghi=jkl012345678").ok && !checkGeminiApiKeyFormat("").ok);
         check("Anahtar URL'de değil yalnızca x-goog-api-key başlığında gider", ![vitaGeminiGenerate, listVitaGeminiModels, validateGeminiApiKey].some(fn => /[?&]key=/.test(String(fn))));
-        check("Aktif model göstergesi salt okunur ve otomatik geçişte güncellenir", Boolean(document.querySelector("#view-settings #geminiActiveModelBadge[aria-readonly='true']")) && !document.querySelector("#geminiActiveModelBadge input, #geminiActiveModelBadge select") && /setVitaGeminiActiveModel\(model,\s*"trying"\)/.test(String(vitaGeminiGenerate)));
+        check("Aktif model göstergesi salt okunur ve otomatik geçişte güncellenir", Boolean(document.querySelector("#view-settings #geminiActiveModelBadge[data-readonly='true']")) && !document.querySelector("#geminiActiveModelBadge input, #geminiActiveModelBadge select") && /setVitaGeminiActiveModel\(model,\s*"trying"\)/.test(String(vitaGeminiGenerate)));
         check("Yanıt beklerken yerel motora geçiş mevcut", Boolean(document.getElementById("ai-use-local-fallback")) && typeof VitaAIChat.useLocalFallback === "function");
         check("Geri bildirim modalı tekil", document.querySelectorAll("#feedbackModal").length === 1);
         check("Geri bildirim formu mevcut", Boolean(document.getElementById("vitaFeedbackForm")));

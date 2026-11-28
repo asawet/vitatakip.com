@@ -151,7 +151,7 @@
     strip.id = "vitaMedicalStrip";
     strip.className = "vms-strip no-print";
     strip.setAttribute("aria-haspopup", "dialog");
-    strip.setAttribute("aria-label", "Tıbbi sorumluluk reddini aç");
+    strip.setAttribute("aria-label", "Tanı koymaz; karar hekiminizindir. Tıbbi sorumluluk reddini aç"); // görünen yazı adın başında (WCAG 2.5.3)
     strip.innerHTML = stripHtml;
     strip.addEventListener("click", openMedicalDrawer);
     document.body.appendChild(strip);

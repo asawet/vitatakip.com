@@ -212,13 +212,13 @@ function checkPendingSymptomReviews() {
         state.selectedSymptoms.delete(symptomKey);
         cardEl.classList.remove("border-indigo-500", "bg-indigo-50/70", "ring-1", "ring-indigo-400", "is-selected", "selected");
         cardEl.classList.add("border-slate-200", "bg-white");
-        cardEl.setAttribute("aria-pressed", "false");
+        vitaCardToggleEl(cardEl).setAttribute("aria-pressed", "false");
         if (dot) { dot.className = "w-4 h-4 rounded-full border border-slate-300 check-dot"; dot.innerHTML = ""; }
       } else {
         state.selectedSymptoms.add(symptomKey);
         cardEl.classList.add("border-indigo-500", "bg-indigo-50/70", "ring-1", "ring-indigo-400", "is-selected");
         cardEl.classList.remove("border-slate-200", "bg-white");
-        cardEl.setAttribute("aria-pressed", "true");
+        vitaCardToggleEl(cardEl).setAttribute("aria-pressed", "true");
         if (dot) { dot.className = "w-4 h-4 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[10px] check-dot shadow-sm"; dot.innerHTML = '<i class="fa-solid fa-check"></i>'; }
       }
       state.selectedSymptomsArray = Array.from(state.selectedSymptoms);
@@ -239,6 +239,13 @@ function checkPendingSymptomReviews() {
       if (typeof renderSettingsView === "function") renderSettingsView();
     }
 
+    /* Belirti kartında seçili durumunu taşıyan öğe: kartın kendisi ya da (görsel örnek düğmesi olan kartta) başlığı
+       (js/neyim-wizard.js; iç içe düğme olmasın diye). */
+    function vitaCardToggleEl(card) {
+      if (!card || card.getAttribute("role") === "button") return card;
+      return card.querySelector(':scope [role="button"]:not(.vita-visual-info)') || card;
+    }
+
     function syncAnamnesisCardsUI() {
       if (!(state.selectedSymptoms instanceof Set)) {
         state.selectedSymptoms = new Set(Array.isArray(state.selectedSymptoms) ? state.selectedSymptoms : []);
@@ -251,12 +258,12 @@ function checkPendingSymptomReviews() {
           if (state.selectedSymptoms.has(key)) {
             card.classList.add("border-indigo-500", "bg-indigo-50/70", "ring-1", "ring-indigo-400", "is-selected");
             card.classList.remove("border-slate-200", "bg-white");
-            card.setAttribute("aria-pressed", "true");
+            vitaCardToggleEl(card).setAttribute("aria-pressed", "true");
             if (dot) { dot.className = "w-4 h-4 rounded-full bg-indigo-600 text-white flex items-center justify-center text-[10px] check-dot shadow-sm"; dot.innerHTML = '<i class="fa-solid fa-check"></i>'; }
           } else {
             card.classList.remove("border-indigo-500", "bg-indigo-50/70", "ring-1", "ring-indigo-400", "is-selected", "selected");
             card.classList.add("border-slate-200", "bg-white");
-            card.setAttribute("aria-pressed", "false");
+            vitaCardToggleEl(card).setAttribute("aria-pressed", "false");
             if (dot) { dot.className = "w-4 h-4 rounded-full border border-slate-300 check-dot"; dot.innerHTML = ""; }
           }
         }

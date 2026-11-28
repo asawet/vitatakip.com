@@ -379,7 +379,7 @@
 .vsp-badge{font-size:11px;font-weight:900;padding:3px 10px;border-radius:999px;background:#eef2ff;color:#3730a3}
 .vsp-field{display:flex;flex-direction:column;gap:5px;min-width:0}
 .vsp-lbl{font-size:11.5px;font-weight:800;color:#475569}
-.vsp-lbl small{font-weight:600;color:#94a3b8}
+.vsp-lbl small{font-weight:600;color:#64748b}
 .vsp-field input:not([type=checkbox]),.vsp-field select{width:100%;box-sizing:border-box;height:44px;padding:0 12px;border:1.5px solid #e2e8f0;border-radius:12px;background:#f8fafc;font-size:16px;color:#0f172a}
 .vsp-field input:focus,.vsp-field select:focus{outline:none;border-color:#14b8a6;background:#fff;box-shadow:0 0 0 3px rgba(20,184,166,.14)}
 .vsp-grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -394,7 +394,7 @@
 .vsp-days,.vsp-vakits{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .vsp-days.hidden{display:none}
 .vsp-chip{min-height:38px;min-width:46px;padding:0 12px;border-radius:999px;border:1.5px solid #cbd5e1;background:#fff;color:#334155;font-size:12.5px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
-.vsp-chip.is-on{border-color:#0d9488;background:#0d9488;color:#fff}
+.vsp-chip.is-on{border-color:#0f766e;background:#0f766e;color:#fff}
 .vsp-clocks{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:6px}
 .vsp-clock{display:flex;flex-direction:column;gap:3px;font-size:11px;font-weight:900;color:#115e59}
 .vsp-clock small{font-weight:700;color:#64748b}
@@ -553,7 +553,7 @@
 .vpst-tab{width:100%;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border-radius:14px;border:1.5px solid #e2e8f0;background:#fff;color:#64748b;font-size:11px;font-weight:800;cursor:pointer;line-height:1.15}
 .vpst-num{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#e2e8f0;color:#334155;font-size:12px;font-weight:900}
 .vpst-tab.is-on{border-color:#0d9488;background:#f0fdfa;color:#0f766e}
-.vpst-tab.is-on .vpst-num{background:#0d9488;color:#fff}
+.vpst-tab.is-on .vpst-num{background:#0f766e;color:#fff}
 .vpst-tab.is-done .vpst-num{background:#99f6e4;color:#115e59}
 .vpst-panel.hidden{display:none}
 .vpst-title{margin:0;font-size:13px;font-weight:900;color:#0f172a;display:flex;align-items:center;gap:8px}

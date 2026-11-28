@@ -779,55 +779,12 @@
     renderAllRechartsDashboards();
   }
 
-  function seedDemoRecordsToAccount() {
-    if (typeof state === "undefined") return;
-    const genderAtTest = state.user?.gender || "K";
-    const appRefs = typeof getVitaAppLabReferenceMap === "function" ? getVitaAppLabReferenceMap(genderAtTest) : {};
-    const cloned = DEMO_LAB_HISTORY_SERIES.map((rec, idx) => ({
-      ...rec,
-      id: `lab_seed_${Date.now()}_${idx}`,
-      references: {},
-      applicationReferences: appRefs,
-      genderAtTest,
-      timestamp: Date.parse(`${rec.date}T09:30:00`) || (Date.now() - (DEMO_LAB_HISTORY_SERIES.length - idx) * 86400000 * 30),
-      timeLabel: "09:30"
-    })).sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0));
-
-    state.labHistory = cloned;
-    const latest = cloned[0];
-    if (latest) {
-      state.labValues = {
-        d3: latest.d3,
-        b12: latest.b12,
-        ferritin: latest.ferritin,
-        mg: latest.mg,
-        ca: latest.ca,
-        zinc: latest.zinc,
-        creatinine: latest.creatinine,
-        folate: latest.folate,
-        alt: latest.alt,
-        hb: latest.hb,
-        mcv: latest.mcv,
-        crp: latest.crp,
-        rbcFolate: latest.rbcFolate,
-        hcy: latest.hcy
-      };
-    }
-    if (typeof saveState === "function") saveState();
-    if (typeof renderLabHistoryUI === "function") renderLabHistoryUI();
-    if (typeof renderBiomarkerTrendChart === "function") renderBiomarkerTrendChart();
-    renderAllRechartsDashboards();
-    if (typeof showToast === "function") {
-      showToast("Örnek Tahlil Geçmişi Yüklendi", "4 dönemlik kan tahlili geçmişi çoklu çizgi grafiğine aktarıldı.", "success");
-    }
-  }
 
   window.VitaRechartsDashboard = {
     BIOMARKER_META,
     renderAll: renderAllRechartsDashboards,
     toggleBiomarker,
-    setScaleMode,
-    seedDemoRecordsToAccount
+    setScaleMode
   };
 
   if (document.readyState === "loading") {

@@ -96,12 +96,12 @@
     const image = dialog.querySelector('#vitaVisualReferenceImage');
     const fallback = dialog.querySelector('#vitaVisualReferenceFallback');
     image.hidden = false;
-    fallback.hidden = true;
+    fallback.hidden = true; fallback.classList.add('hidden');
     image.alt = reference.alt;
     image.onerror = () => {
       image.hidden = true;
       fallback.textContent = 'Görsel örnek yüklenemedi. Açıklamayı okuyabilir veya pencereyi kapatabilirsiniz.';
-      fallback.hidden = false;
+      fallback.hidden = false; fallback.classList.remove('hidden'); // "hidden" sınıfı da kalkmalı, yoksa metin görünmez
     };
     image.src = reference.file;
     dialog.hidden = false;

@@ -232,9 +232,15 @@
     await refresh();
   }
 
+  var listsFor = null;
+  function clearLists() {
+    ["doctorList", "doctorNotesList", "doctorRequestList", "doctorDirList"].forEach(function (id) { var e = $(id); if (e) e.textContent = ""; });
+    setBadge(0);
+  }
   async function refresh() {
     updateVisibility();
     var uid = cloudUid();
+    if (uid !== listsFor) { clearLists(); listsFor = uid; } // başka hesap ya da çıkış: önceki hastanın doktorları/notları DOM'da kalmaz
     if (!uid || isDoctorAccount(uid)) { setBadge(0); return; }
     if (!navigator.onLine) { setMsg("İnternet bağlantısı yok; doktor listesi bağlantı gelince yenilenir.", "info"); return; }
     try {

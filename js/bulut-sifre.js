@@ -142,6 +142,7 @@
     if (!res.ok) { msg(res.error, true); return; }
     ["resetCodeInput", "resetNewPassword", "resetNewPassword2"].forEach(function (id) { if ($(id)) $(id).value = ""; });
     var login = async function () {
+      remember(); // tercih, oturum belirteci yazılmadan önce sekmeye uygulanır (yoksa hatırlanan kopya yazılmaz)
       var s = await VitaCloud.signIn(idv, pw);
       if (!s.ok || !s.session) { back(); if (window.VitaAuthUI) { var i = $("cloudInputIdentifier"); if (i) i.value = idv; } return; }
       lsSet("vitatakip_auth_panel", "cloud");
@@ -161,6 +162,7 @@
     if (pw !== pw2) { msg("Girdiğiniz şifreler birbiriyle eşleşmiyor.", true); return; }
     if (!navigator.onLine) { msg("İnternet bağlantısı yok. Yeni şifreyi kaydetmek için bağlantı gerekir.", true); return; }
     setBusy("resetLinkSubmitBtn", true, "Kaydediliyor...");
+    remember(); // tercih, oturum yazılmadan önce
     var res = await VitaCloud.completeEmailReset(pendingToken, pw);
     setBusy("resetLinkSubmitBtn", false);
     var b = $("resetLinkSubmitBtn"); if (b) b.innerHTML = "<span>Yeni şifreyi kaydet</span>";

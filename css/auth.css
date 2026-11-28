@@ -210,3 +210,8 @@ html[data-theme="dark"] .vta-lead{color:#cbd5e1}
 html[data-theme="dark"] .vta-rc-code{background:rgba(20,184,166,.10);border-color:#2dd4bf;color:#99f6e4}
 html[data-theme="dark"] .vt-rc-box{background:rgba(20,184,166,.10);border-color:rgba(45,212,191,.4)}
 html[data-theme="dark"] .vt-rc-code{color:#99f6e4}
+
+/* Giriş ekranı: tanıtım sayfası bağlantısı (tanitim/index.html) */
+.vta-about{display:block;margin-top:14px;text-align:center;font-size:12px;font-weight:700;color:#0f766e;text-decoration:none}
+.vta-about:hover{text-decoration:underline}
+html[data-theme="dark"] .vta-about{color:#5eead4}

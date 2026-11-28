@@ -4,41 +4,6 @@
 (function () {
   "use strict";
 
-  /* Her değer için sade dil: ne anlama geliyor + hangi besinler. Tanı veya doz önerisi değildir. */
-  var ADVICE = {
-    ferritin: {
-      low: { meaning: "Vücudun demir deposu azalmış görünüyor.", food: "Kırmızı et, karaciğer, mercimek, nohut, ıspanak. C vitaminiyle (limon, biber) birlikte yiyin; çay ve kahveyi yemekten uzak içirin." },
-      high: { meaning: "Ferritin yüksek çıkmış; enflamasyon veya başka nedenlerle olabilir.", food: "" }
-    },
-    b12: { low: { meaning: "B12 düşük; sinir ve kan hücreleri için önemli bir vitamin.", food: "Et, balık, yumurta, süt, yoğurt, peynir." } },
-    folate: { low: { meaning: "Folat düşük görünüyor.", food: "Koyu yeşil yapraklılar, mercimek, nohut, portakal." } },
-    d3: {
-      low: { meaning: "D vitamini düşük görünüyor.", food: "Yağlı balık, yumurta sarısı; öğle saatlerinde kısa süreli güneş." },
-      high: { meaning: "D vitamini yüksek; kullandığınız bir takviye varsa hekimle konuşun.", food: "" }
-    },
-    mg: {
-      low: { meaning: "Magnezyum düşük görünüyor.", food: "Badem, ceviz, kabak çekirdeği, ıspanak, tam tahıllar." },
-      high: { meaning: "Magnezyum yüksek; böbrek ve kullandığınız ürünler gözden geçirilmeli.", food: "" }
-    },
-    ca: {
-      low: { meaning: "Kalsiyum düşük görünüyor.", food: "Süt, yoğurt, peynir, susam, kuru incir." },
-      high: { meaning: "Kalsiyum yüksek; nedeni hekimle araştırılmalı.", food: "" }
-    },
-    zinc: { low: { meaning: "Çinko düşük görünüyor.", food: "Et, yumurta, nohut, kabak çekirdeği, tam tahıllar." } },
-    hb: {
-      low: { meaning: "Hemoglobin düşük; kansızlık olabilir.", food: "Demirden ve B12'den zengin besinler (kırmızı et, baklagiller, yumurta)." },
-      high: { meaning: "Hemoglobin yüksek; nedeni hekimle değerlendirilmeli.", food: "" }
-    },
-    mcv: {
-      low: { meaning: "Alyuvarlar küçük; çoğunlukla demir eksikliğiyle ilişkilidir.", food: "" },
-      high: { meaning: "Alyuvarlar büyük; B12/folat eksikliği ile ilişkili olabilir.", food: "" }
-    },
-    crp: { high: { meaning: "CRP yüksek; vücutta bir iltihabi durum olabilir.", food: "" } },
-    rbcFolate: { low: { meaning: "Eritrosit folatı düşük; uzun dönem folat yetersizliği olabilir.", food: "Yeşil yapraklı sebzeler, baklagiller, turunçgiller." } },
-    hcy: { high: { meaning: "Homosistein yüksek; B12/folat eksikliği, böbrek veya tiroid nedenleri hekimle araştırılmalı.", food: "" } },
-    alt: { high: { meaning: "Karaciğer enzimi (ALT) yüksek.", food: "" } },
-    creatinine: { high: { meaning: "Böbrek süzme değeriniz normalin dışında.", food: "" } }
-  };
   var NUTRIENT_LABEL = { D3_K2: "D vitamini", B12: "B12", Folat: "Folat", Demir: "Demir", Magnezyum: "Magnezyum", Kalsiyum: "Kalsiyum", "Çinko": "Çinko" };
 
   function $(id) { return document.getElementById(id); }
@@ -272,7 +237,6 @@
   }
 
   var CHIP = { low: ["Düşük", "vs-low"], high: ["Yüksek", "vs-high"], border: ["Sınırda", "vs-border"], ok: ["Normal", "vs-ok"] };
-  var ARROW = { low: "↓", high: "↑", border: "↓", ok: "" };
 
   function summaryHtml(m) {
     var title, sub = "";
@@ -363,12 +327,6 @@
     return r.refFallback ? ' <span class="vita-fallback-tag" data-fallback="range" title="Raporda laboratuvar aralığı yok; VitaTakip genel karşılaştırma aralığı kullanıldı">genel aralık</span>' : "";
   }
 
-  function normalNotesHtml(m) {
-    if (!m.normalNotes || !m.normalNotes.length) return "";
-    return '<div class="vs-normal-notes">' + m.normalNotes.map(function (n) {
-      return '<p class="vs-normal-note"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> <b>' + esc(n.test) + '</b>: ' + esc(n.text) + '</p>';
-    }).join("") + '</div>';
-  }
 
   /* Değerler: dikkat isteyenler sade satırlar (açılmaz); normal değerler en altta küçük bir çekmecede */
   function valuesHtml(m) {
@@ -396,19 +354,6 @@
       return '<span class="vs-okchip">' + esc(r.name) + ' <b>' + esc(fmt(r.value)) + '</b>' + dateTag(r) + '</span>';
     }).join("") + '</div>';
   }
-  /* Layer 3: secondary information, each group collapsed by default inside one "Ayrıntılar" card */
-  function detailsHtml(m) {
-    var groups = [];
-    var add = function (id, icon, title, count, body) { if (body) groups.push({ id: id, icon: icon, title: title, count: count, body: body }); };
-    var rel = relationsCardHtml(m);
-    add("rel", "fa-link", "Tahliller arası ilişkiler", (rel.match(/vs-rel"/g) || []).length, rel);
-    if (!groups.length) return "";
-    return '<section class="vs-card vs-details" id="vsDetails"><h3 class="vs-h"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Ayrıntılar</h3>' +
-      groups.map(function (g) {
-        return '<details class="vs-det" data-det="' + g.id + '"><summary><i class="fa-solid ' + g.icon + '" aria-hidden="true"></i><span>' + esc(g.title) + '</span>' +
-          (g.count ? '<span class="vs-count">' + g.count + '</span>' : "") + '<i class="fa-solid fa-chevron-down vs-chev" aria-hidden="true"></i></summary><div class="vs-det-body">' + g.body + '</div></details>';
-      }).join("") + '</section>';
-  }
 
   /* Pre-lab preparation micro-guide (shared by Klinik Analiz card and the Tahlillerim helper) */
   var PRELAB_ITEMS = [
@@ -421,9 +366,6 @@
     return '<ul class="vs-prelab-list">' + PRELAB_ITEMS.map(function (it) {
       return '<li><i class="fa-solid ' + it[0] + '" aria-hidden="true"></i><span><b>' + esc(it[1]) + ':</b> ' + esc(it[2]) + '</span></li>';
     }).join("") + '</ul><p class="vs-prelab-foot">Hekiminizin özel talimatları her zaman önceliklidir.</p>';
-  }
-  function prelabCardHtml() {
-    return '<section class="vs-card vs-prelab" id="vsPrelab"><h3 class="vs-h"><i class="fa-solid fa-droplet" aria-hidden="true"></i> Kan Vermeye Gitmeden Önce</h3>' + prelabListHtml() + '</section>';
   }
   function fillPrelabHosts() {
     Array.prototype.forEach.call(document.querySelectorAll("[data-prelab-guide]"), function (el) { if (!el.innerHTML) el.innerHTML = prelabListHtml(); });
@@ -442,21 +384,6 @@
     return html + '<p class="vs-rel-foot">Kural tabanlı ön gözlemlerdir; tanı koymaz, nihai karar hekime aittir.</p></div>';
   }
 
-  function symptomsHtml(m) {
-    if (!m.syms.length) return "";
-    var VISIBLE = 5;
-    var one = function (s) {
-      return '<div class="vs-sym"><div class="vs-sym-name">' + esc(s.name) + '</div>' +
-        (s.nutrients.length ? '<div class="vs-sym-for">Olası eksik: ' + s.nutrients.map(esc).join(", ") + '</div>' : "") + '</div>';
-    };
-    var html = '<section class="vs-card"><h3 class="vs-h"><i class="fa-solid fa-stethoscope" aria-hidden="true"></i> Belirtileriniz</h3>' +
-      m.syms.slice(0, VISIBLE).map(one).join("");
-    if (m.syms.length > VISIBLE) {
-      html += '<details class="vs-more"><summary>Diğer ' + (m.syms.length - VISIBLE) + ' belirti <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>' +
-        m.syms.slice(VISIBLE).map(one).join("") + '</details>';
-    }
-    return html + '</section>';
-  }
 
   /* Doktordan istenebilecek testler: sayfada yalnızca BU kartta, tekrarsız */
   function recallHtml(m) {
@@ -502,10 +429,6 @@
     var examHtml = examsHtml(exams, symNut, nutOf0(symNut));
     if (!labTests.length && !symTests.length && !restSyms.length) return examHtml + '<section class="vs-card" id="vsTests"><details class="vs-more vs-prelab-more"><summary>Kan vermeye gitmeden önce <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary><div id="vsPrelab">' + prelabListHtml() + '</div></details>' + recheckDrawerHtml(m) + '</section>';
 
-    var labRow = function (t) {
-      return '<div class="vs-test"><span class="vs-test-name">' + esc(t.name) + '</span>' +
-        (t.why.length ? '<span class="vs-test-why">' + t.why.map(esc).join(" · ") + '</span>' : "") + '</div>';
-    };
     var nutOf = function (whys) {
       var seen = {}, out = [];
       whys.forEach(function (w) { (symNut[w] || []).forEach(function (n) { if (!seen[n]) { seen[n] = true; out.push(n); } }); });
@@ -598,7 +521,8 @@
     if (a === "copy" && current) {
       var txt = plainText(current);
       var done = function () { if (typeof showToast === "function") showToast("Kopyalandı", "Liste panoya alındı.", "success"); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, done); else done();
+      var fail = function () { if (typeof showToast === "function") showToast("Kopyalanamadı", "Bu tarayıcı panoya kopyalamaya izin vermedi; listeyi seçip elle kopyalayabilirsiniz.", "warning"); };
+      try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, fail); else fail(); } catch (_) { fail(); }
     } else if (a === "nut") {
       var box = t.parentNode && t.parentNode.parentNode && t.parentNode.parentNode.querySelector(".vs-nut");
       if (box) { box.hidden = !box.hidden; t.setAttribute("aria-expanded", box.hidden ? "false" : "true"); }

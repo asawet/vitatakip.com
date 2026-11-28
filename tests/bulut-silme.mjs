@@ -1,12 +1,14 @@
 /* Bulut hesabını silme (hesap-sil Edge Function üzerinden) + Adım 5 metinleri + profil fotoğrafının buluta gitmemesi.
    Sahte bulut (tests/bulut-sahte.mjs); gerçek Supabase'e bağlanmaz. Çalıştırma: VT_PORT=8090 node tests/bulut-silme.mjs */
-import { boot, sleep } from './lib.mjs';
+import { boot, sleep, autoDeleteConfirm } from './lib.mjs';
 import { fakeCloudPreload } from './bulut-sahte.mjs';
 
 const { b, p, errs } = await boot({ register: false, preload: fakeCloudPreload });
 await p.setViewport({ width: 390, height: 844 });
 p.setDefaultTimeout(20000);
-let dialogs = []; p.on('dialog', d => { dialogs.push(d.message()); d.type() === 'prompt' ? d.accept('SİL') : d.accept(); });
+// Hesap silme onayı sayfa içi pencerededir (js/silme-onay.js): tests/lib.mjs autoDeleteConfirm yanıtlar
+let dialogs = []; p.on('dialog', d => d.accept()); await autoDeleteConfirm(p, 'SİL');
+const resetDlg = () => p.evaluate(() => { window.__vdcLog = []; }); const readDlg = async () => { dialogs = await p.evaluate(() => (window.__vdcLog || []).slice()); };
 const results = []; const log = (n, ok, d) => { results.push(ok); console.log((ok ? 'OK   ' : 'FAIL ') + n + (d ? ' -> ' + d : '')); };
 const fill = (id, v) => p.evaluate((id, v) => { document.getElementById(id).value = v; }, id, v);
 const toastText = () => p.evaluate(() => [...document.querySelectorAll('#toastContainer > *, .vita-toast, [id^="toast"]')].map(t => t.innerText.replace(/\s+/g, ' ')).join(' | '));
@@ -31,19 +33,19 @@ log('Ayarlar: bulut hesabında silme açıklaması "giriş bilgileri, buluttaki 
 
 /* 3) Çevrimdışıyken silinmez */
 await p.setOfflineMode(true); await sleep(150);
-dialogs = []; await p.evaluate(() => deleteMyAccountData()); await sleep(400);
+await resetDlg(); await p.evaluate(() => deleteMyAccountData()); await sleep(400); await readDlg();
 const s3 = await p.evaluate(uid => ({ uid: activeUserId, local: localStorage.getItem('vitatakip_supplements_' + uid) !== null, cloud: window.__db().filter(r => r.user_id === uid).length, invoked: window.__calls.some(c => c[0] === 'invoke') }), uid);
 await p.setOfflineMode(false); await sleep(300);
 log('Çevrimdışı: "İnternet Gerekli", hiçbir şey silinmez, onay bile sorulmaz', s3.uid === uid && s3.local && s3.cloud === rows0 && !s3.invoked && dialogs.length === 0, JSON.stringify({ s3, dialogs }));
 
 /* 4) Sunucu silemezse yerel veriye dokunulmaz */
-dialogs = []; await p.evaluate(() => { window.__deleteFails = true; return deleteMyAccountData(); }); await sleep(600);
+await resetDlg(); await p.evaluate(() => { window.__deleteFails = true; return deleteMyAccountData(); }); await sleep(600); await readDlg();
 const s4 = await p.evaluate(uid => ({ uid: activeUserId, local: localStorage.getItem('vitatakip_supplements_' + uid) !== null, users: getUsersDb().length, cloud: window.__db().filter(r => r.user_id === uid).length }), uid);
 await p.evaluate(() => { window.__deleteFails = false; });
 log('Sunucu hatası: "Hesap Silinemedi", oturum ve yerel veri korunur', s4.uid === uid && s4.local && s4.cloud === rows0 && /bulut hesabı TAMAMEN silinecek/.test(dialogs[0] || ''), JSON.stringify({ s4, d: (dialogs[0] || '').slice(0, 70) }));
 
 /* 5) Başarılı silme: sunucuda hesap + satırlar, cihazda tüm anahtarlar; sonrasında buluta istek yok */
-dialogs = []; await p.evaluate(() => { window.__calls.length = 0; return deleteMyAccountData(); }); await sleep(2500);
+await resetDlg(); await p.evaluate(() => { window.__calls.length = 0; return deleteMyAccountData(); }); await sleep(2500); await readDlg();
 const s5 = await p.evaluate(uid => ({
   uid: activeUserId, cloudRows: window.__db().filter(r => r.user_id === uid).length,
   accountGone: !Object.values(JSON.parse(localStorage.getItem('__fakeUsers') || '{}')).some(u => u.id === uid),
@@ -72,7 +74,8 @@ const t7 = await p.evaluate(() => ({
 log('KVKK: hesap (önce cihaz, sonra bulut), Frankfurt/AB, RLS, buluta gitmeyenler, silme yolu, otomatik yedek yok, Google Gemini', /VitaTakip hesabınızda/.test(t7.kvkk) && !/Yerel hesap:/.test(t7.kvkk) && /Frankfurt/.test(t7.kvkk) && /RLS/.test(t7.kvkk) && /profil fotoğrafı/.test(t7.kvkk) && /Hesabımı ve verilerimi sil/.test(t7.kvkk) && /otomatik yedekleme yoktur/.test(t7.kvkk) && /Google Gemini/.test(t7.kvkk) && !/Uygulamanın kendi sunucusu yoktur/.test(t7.kvkk), t7.kvkk.slice(0, 120));
 log('Alt bilgi "Önce cihazda · bulutla eşitlenir"; not "Kayıtlarınız önce bu cihaza …"', /Önce cihazda · bulutla eşitlenir/.test(t7.footer) && /^Kayıtlarınız önce bu cihaza/.test(t7.localNote.trim()), JSON.stringify({ f: t7.footer.slice(-60), n: t7.localNote.slice(0, 40) }));
 const legal = await p.evaluate(async () => { const r = await fetch('./js/legal-onboarding.js'); return r.ok ? await r.text() : ''; });
-const bundle = await p.evaluate(async () => (await Promise.all([1, 2, 3, 4].map(i => fetch('./js/app.' + i + '.js').then(r => r.text())))).join('\n'));
+// İlk açılış yasal kartı 2026-11-28'den beri index.html'de hazır (js/legal-onboarding.js yalnız düğmeleri bağlar)
+const bundle = await p.evaluate(async () => (await Promise.all(['./index.html', ...[0, 1, 2, 3, 4].map(i => './js/app.' + i + '.js')].map(u => fetch(u).then(r => r.text())))).join('\n'));
 log('İlk açılış KVKK kutusu hesabı ve Frankfurt\'u anlatır', /hesabınızda açık rızanızla/.test(bundle) && /Frankfurt/.test(bundle), legal ? 'kaynak okundu' : 'paketten');
 
 const diag = await p.evaluate(() => VitaTakipDiagnostics.run());

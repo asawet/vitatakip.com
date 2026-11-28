@@ -144,6 +144,8 @@
       const primary = entries.filter(([, r]) => r.lab || r.borderline || r.protocol).map(itemHtml).join("");
       const secondary = entries.filter(([, r]) => !r.lab && !r.borderline && !r.protocol).map(itemHtml).join("");
       const shownCount = entries.filter(([k]) => VITA_FOOD_SOURCES[k].foods.some(f => vitaFoodAllowedForDiet(f, diet))).length;
+      // Beslenme filtresinden sonra gösterilecek bileşen kalmadıysa (ör. vegan + yalnız kreatin) "0 bileşen" kartı çizilmez
+      if (!shownCount) { host.classList.add("hidden"); host.innerHTML = ""; return; }
 
       const notes = [];
       if (ctx.isPediatric) notes.push('<div class="vita-food-note warn"><strong>18 yaş altı:</strong> çocuk ve ergenlerde beslenme düzeni çocuk/aile hekimi ve diyetisyenle birlikte planlanmalıdır.</div>');

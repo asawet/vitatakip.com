@@ -95,12 +95,13 @@
       var c = await VitaCloud.getClient();
       var d = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date());
       var r = await c.from("ai_usage").select("count").eq("user_id", uid).eq("day", d);
+      if (cloudUid() !== uid) return; // bu arada hesap değişti: eski kullanıcının kotası gösterilmez
       if (!r.error) lastUsage = { used: (r.data && r.data[0] && r.data[0].count) || 0, limit: (lastUsage && lastUsage.limit) || 10, day: new Date().toDateString() };
     } catch (_) {}
     updateNotice();
   }
 
-  document.addEventListener("vita:cloud-session", function () { refreshUsage(); });
+  document.addEventListener("vita:cloud-session", function () { lastUsage = null; refreshUsage(); }); // yeni hesap: önceki kota silinir
   document.addEventListener("vita:cloud-pulled", function () { refreshUsage(); });
 
   window.VitaAIProxy = { SENTINEL: SENTINEL, available: available, generate: generate, scrubName: scrubName, updateNotice: updateNotice, refreshUsage: refreshUsage, keyOrProxy: keyOrProxy };

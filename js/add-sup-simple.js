@@ -127,8 +127,8 @@
       var on = false;
       btn.addEventListener("click", function () {
         var t = torchTrack(wrap); if (!t) return;
-        on = !on;
-        t.applyConstraints({ advanced: [{ torch: on }] }).then(function () { btn.classList.toggle("on", on); }).catch(function () { on = !on; });
+        on = !btn.classList.contains("on"); // durum düğmeden okunur: kamera kapanıp açılınca bayrak düğmeyle uyumsuz kalmasın
+        t.applyConstraints({ advanced: [{ torch: on }] }).then(function () { btn.classList.toggle("on", on); }).catch(function () { on = btn.classList.contains("on"); });
       });
     }
     var check = function () {

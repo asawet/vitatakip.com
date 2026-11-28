@@ -3,6 +3,7 @@
    internetsiz yüklenir; her ekrandaki tüm simgeler çizilir (Font Awesome alt kümesi eksiksiz).
    Varsayılan yerel sunucu; canlı site için: node cevrimdisi.mjs https://asawet05.github.io/VitaTakip-PWA/ */
 import puppeteer from 'puppeteer-core';
+import { autoDeleteConfirm } from './lib.mjs';
 const base = (process.argv[2] || 'http://localhost:' + (process.env.VT_PORT || 8080) + '/').replace(/\/?$/, '/');
 const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', args: ['--no-sandbox'] });
 const results = []; const log = (n, ok, d) => { results.push(ok); console.log((ok ? 'OK   ' : 'FAIL ') + n + (d ? ' -> ' + d : '')); };
@@ -87,6 +88,7 @@ const libs = await p.evaluate(async () => {
 log('İnternetsiz PDF okuyucu, grafik, barkod kütüphaneleri ve belirti görselleri yüklenir', Object.values(libs).every(v => v === true), JSON.stringify(libs));
 await p.setOfflineMode(false);
 log('Çevrimdışı gezintide sayfa/konsol hatası yok', errs.length === 0, errs.slice(0, 4).join(' | '));
+await autoDeleteConfirm(p, 'SİL'); // sayfa içi onay (js/silme-onay.js)
 await p.evaluate(async () => { try { await deleteMyAccountData(); } catch (e) {} });
 console.log('ÖZET', results.filter(Boolean).length + '/' + results.length);
 await b.close(); process.exit(0);

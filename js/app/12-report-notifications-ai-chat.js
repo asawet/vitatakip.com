@@ -308,7 +308,7 @@ function getDoctorReportMode() {
         zinc: resolveLabVal("zinc")
       };
       const egfr = (labs.creatinine !== null && Number.isFinite(Number(String(labs.creatinine).replace(",", "."))))
-        ? calculateCKDEPI_eGFR(labs.creatinine, p.age, p.gender)
+        ? calculateCKDEPI_eGFR(Number(String(labs.creatinine).replace(",", ".")), p.age, p.gender) // "0,9" → 0.9 (yoksa NaN)
         : null;
       const egfrNote = document.getElementById("egfrInterpretationNote");
       const reportReference = key => String(latestLabRecord?.references?.[key] || state.labReferences?.[key] || "").trim();
@@ -986,7 +986,7 @@ function getDoctorReportMode() {
         : `<strong>4. Farmakolojik Etkileşim &amp; Güvenli Uygulama Sentezi:</strong> Kayıtlı ilaç ve ürünler arasında aktif bir şelasyon veya majör farmakokinetik çakışma saptanmamıştır. Her türlü takviye veya doz değişikliği hekim kararıyla uygulanmalıdır.`;
 
       const plainTextSummary = [para1, para2, para3, para4]
-        .map(html => html.replace(/<[^>]+>/g, ""))
+        .map(html => html.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">")) // düz metin: HTML varlıkları çözülür
         .join("\n\n");
 
       return {
@@ -2059,6 +2059,9 @@ function getDoctorReportMode() {
       let discovered = false;
       let lastError = null;
       while (queue.length) {
+        // Önceki deneme/model listesi beklenirken iptal edildiyse (ör. kullanıcı onayı geri çekti) yeni istek GÖNDERİLMEZ:
+        // zaten iptal edilmiş sinyale eklenen "abort" dinleyicisi bir daha tetiklenmez.
+        if (options.signal?.aborted) { setVitaGeminiActiveModel("", ""); throw Object.assign(new Error("İstek iptal edildi."), { name: "AbortError" }); }
         const model = queue.shift();
         if (tried.has(model)) continue;
         tried.add(model);

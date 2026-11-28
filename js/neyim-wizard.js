@@ -120,9 +120,13 @@
       const match=(card.getAttribute('onclick')||'').match(/toggleAnamnesisCard\(this,\s*'([^']+)'\)/);
       if(!match)return;
       const key=match[1];
-      card.setAttribute('role','button');
-      card.setAttribute('tabindex','0');
-      card.setAttribute('aria-pressed',String(card.classList.contains('border-indigo-500')));
+      // Kartta "görsel örnek" düğmesi varsa düğme rolü başlığa verilir (iç içe düğme olmasın: ekran okuyucu içteki
+      // düğmeyi duyuramaz). Fareyle kartın her yeri yine seçer.
+      const toggleEl=(visualForSymptom[key]&&card.querySelector('h4'))||card;
+      if(toggleEl!==card){card.removeAttribute('role');card.removeAttribute('tabindex');card.removeAttribute('aria-pressed');}
+      toggleEl.setAttribute('role','button');
+      toggleEl.setAttribute('tabindex','0');
+      toggleEl.setAttribute('aria-pressed',String(card.classList.contains('border-indigo-500')));
       if(visualForSymptom[key]){
         const header=card.querySelector(':scope > div:first-child');
         const dot=header&&header.querySelector('.check-dot');
@@ -142,13 +146,13 @@
           header.insertBefore(info,dot);
         }
       }
-      card.addEventListener('keydown',event=>{
-        if(event.target!==card||!(event.key==='Enter'||event.key===' '))return;
+      toggleEl.addEventListener('keydown',event=>{
+        if(event.target!==toggleEl||!(event.key==='Enter'||event.key===' '))return;
         event.preventDefault();
         card.click();
       });
       new MutationObserver(()=>{
-        card.setAttribute('aria-pressed',String(card.classList.contains('border-indigo-500')));
+        toggleEl.setAttribute('aria-pressed',String(card.classList.contains('border-indigo-500')));
       }).observe(card,{attributes:true,attributeFilter:['class']});
     });
 

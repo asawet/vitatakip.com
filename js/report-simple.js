@@ -72,8 +72,10 @@
       if (!t) return;
       var twin = out.filter(function (x) { return similar(x.t, t); })[0];
       /* Short rule titles ("ALT yüksek") already covered by an alarm naming the same lab ("… (ALT: 62 U/L)") */
-      var first = String(t).split(/\s+/)[0];
-      if (!twin && String(t).split(/\s+/).length <= 3) twin = out.filter(function (x) { return new RegExp("\\b" + first.replace(/[^\wçğıöşüÇĞİÖŞÜ]/g, "") + "\\b", "i").test(x.t); })[0];
+      /* "⚠ " gibi simge önekleri atlanır: ilk sözcük boş kalırsa "\b\b" her bulguyla eşleşir ve kritik uyarı yutulurdu */
+      var core = String(t).replace(/^[^0-9A-Za-zçğıöşüÇĞİÖŞÜ]+/, "");
+      var first = (core.split(/\s+/)[0] || "").replace(/[^\wçğıöşüÇĞİÖŞÜ]/g, "");
+      if (!twin && first.length >= 2 && core.split(/\s+/).length <= 3) twin = out.filter(function (x) { return new RegExp("\\b" + first + "\\b", "i").test(x.t); })[0];
       if (twin) { twin.crit = twin.crit || crit; if (!twin.a && a) twin.a = a; return; }
       out.push({ t: t, a: a || "", crit: !!crit });
     };

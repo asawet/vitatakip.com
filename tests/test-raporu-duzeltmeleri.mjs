@@ -131,6 +131,45 @@ log('HbA1c 5,65 ve glukoz 99,5 "referans aralığında"; 5,7 "Prediyabet"', k10[
 const k12 = await p.evaluate(() => { if (!window.VitaHomeTabs) return null; VitaHomeTabs.show(-1); return VitaHomeTabs.current(); });
 log('Ana Sayfa sekmeleri: show(-1) ilk sekmede kalır', k12 === 0, String(k12));
 
+/* Ö10: kan sulandırıcı + kanama riskini artırabilen takviyeler uyarı verir; D3/Mg/Zn ve multivitamin vermez */
+const o10 = await p.evaluate(() => {
+  state.user.chronic = ['blood_thinner']; state.user.medications = ['Coumadin 5 mg'];
+  const names = ['E Vitamini 400 IU', 'Vitamin E 200', 'Ginkgo Biloba', 'Sarımsak Ekstresi', 'Zerdeçal Kurkumin', 'Zencefil Kapsül', 'D3 1000 IU', 'Magnezyum Sitrat', 'Çinko', 'Multivitamin Efervesan'];
+  state.supplements = names.map((n, i) => ({ id: 'o10_' + i, name: n, timing: 'Sabah' }));
+  const ix = evaluateClinicalDrugNutrientInteractions(null).interactions.filter(x => x.category === 'drug-nutrient');
+  return names.map(n => ix.some(x => x.supplementName === n && /BLOOD_THINNER|WARFARIN/.test(x.ruleId)));
+});
+log('Kan sulandırıcı: E vitamini, ginkgo, sarımsak, zerdeçal, zencefil uyarı verir', o10.slice(0, 6).every(Boolean), JSON.stringify(o10.slice(0, 6)));
+log('Kan sulandırıcı: D3, magnezyum, çinko ve "Multivitamin Efervesan" yanlış uyarı vermez', o10.slice(6).every(x => !x), JSON.stringify(o10.slice(6)));
+
+/* Gemini: iptal edilmiş (onay geri çekilmiş) istek ağa hiç gitmez */
+const ab = await p.evaluate(async () => {
+  let calls = 0; const orig = window.fetch; window.fetch = function () { calls++; return orig.apply(this, arguments); };
+  const ctl = new AbortController(); ctl.abort();
+  let name = '';
+  try { await vitaGeminiGenerate('test-anahtar', { contents: [] }, { signal: ctl.signal }); } catch (e) { name = e.name; }
+  window.fetch = orig;
+  return { calls, name };
+});
+log('Gemini: iptal edilmiş istekte fetch yapılmaz (AbortError)', ab.calls === 0 && ab.name === 'AbortError', JSON.stringify(ab));
+
+/* Ö8: hesap silme onayı sayfa içi pencerede; tarayıcı confirm/prompt açılmaz */
+let nativeDialog = 0; p.on('dialog', d => { nativeDialog++; d.dismiss(); });
+const o8 = await p.evaluate(async () => {
+  const m = () => document.getElementById('vitaDeleteConfirm');
+  const r = {};
+  const pending = deleteMyAccountData(); await new Promise(x => setTimeout(x, 150));
+  r.open = !!m() && !m().hidden; r.msg = m().querySelector('[data-vdc-msg]').textContent;
+  const ok = m().querySelector('[data-vdc-ok]'), inp = m().querySelector('#vdcInput');
+  r.disabledEmpty = ok.disabled;
+  inp.value = 'hayır'; inp.dispatchEvent(new Event('input', { bubbles: true })); r.disabledWrong = ok.disabled;
+  inp.value = 'sil'; inp.dispatchEvent(new Event('input', { bubbles: true })); r.enabledLower = !ok.disabled;
+  inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); // vazgeç
+  await pending; r.closed = m().hidden; r.stillLoggedIn = !!activeUserId;
+  return r;
+});
+log('Ö8: silme onayı sayfa içi pencerede; boş/yanlış yazıda düğme kapalı, "sil" kabul; Esc iptal eder, hesap kalır', o8.open && /geri alınamaz/.test(o8.msg) && o8.disabledEmpty && o8.disabledWrong && o8.enabledLower && o8.closed && o8.stillLoggedIn && nativeDialog === 0, JSON.stringify({ ...o8, msg: o8.msg.slice(0, 40), nativeDialog }));
+
 log('Sayfa hatası yok', errs.length === 0, errs.join(' | '));
 const okc = results.filter(Boolean).length;
 console.log(`ÖZET ${okc}/${results.length} geçti`);

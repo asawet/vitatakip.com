@@ -3,6 +3,7 @@
    anahtar girilmeden hiçbir dış sunucuya istek yok, veriler yenilemeden sonra tarayıcıda kalır.
    Varsayılan yerel sunucu; canlı site için: node web-pwa.mjs https://asawet05.github.io/VitaTakip-PWA/ */
 import puppeteer from 'puppeteer-core';
+import { autoDeleteConfirm } from './lib.mjs';
 const base = (process.argv[2] || 'http://localhost:' + (process.env.VT_PORT || 8080) + '/').replace(/\/?$/, '/');
 const origin = new URL(base).origin;
 const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new', args: ['--no-sandbox'] });
@@ -35,7 +36,8 @@ const paths = await p.evaluate(() => [...document.querySelectorAll('link[href],s
 const bad = paths.filter(u => !u.startsWith('./'));
 log('Tüm yerel yollar ./ ile göreceli', bad.length === 0, bad.slice(0, 5).join(', '));
 const counts = await p.evaluate(() => ({ css: document.querySelectorAll('link[rel=stylesheet]').length, js: document.querySelectorAll('script[src]').length }));
-log('Tek CSS ve en fazla 4 JS paketi (11 CSS + 43 JS yerine)', counts.css === 1 && counts.js >= 1 && counts.js <= 4, JSON.stringify(counts));
+// 4 ana paket + 1 küçük erken paket (app.0.js: ilk açılış yasal kartı, tools/build.mjs EARLY)
+log('Tek CSS ve en fazla 5 JS paketi (4 ana + 1 erken; 11 CSS + 43 JS yerine)', counts.css === 1 && counts.js >= 1 && counts.js <= 5, JSON.stringify(counts));
 
 /* 3) Yükleme düğmesi: kurulum olayı gelince görünür, basınca tarayıcının penceresi açılır */
 const install = await p.evaluate(async () => {
@@ -99,6 +101,7 @@ await p.setOfflineMode(false);
 /* 7) Anahtar girilmeden dış istek yok */
 log('Gemini anahtarı girilmeden hiçbir dış sunucuya istek gitmez', external.size === 0, [...external].join(', '));
 
+await autoDeleteConfirm(p, 'SİL'); // sayfa içi onay (js/silme-onay.js)
 await p.evaluate(async () => { if (!activeUserId) return; try { await deleteMyAccountData(); } catch (e) {} });
 log('Sayfa hatası yok', errs.length === 0, errs.slice(0, 3).join(' | '));
 console.log('ÖZET', results.filter(Boolean).length + '/' + results.length);

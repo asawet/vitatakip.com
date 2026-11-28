@@ -908,14 +908,14 @@ let currentAuthMode = "login";
         if (confirmContainer) confirmContainer.classList.add("hidden");
         if (submitBtn) submitBtn.innerHTML = `<span>Giriş Yap</span> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>`;
         if (subtitle) subtitle.textContent = "Hesabınıza giriş yapın";
-        if (switchPrompt) switchPrompt.innerHTML = `Yerel hesabınız yok mu? <a href="javascript:void(0)" onclick="if(window.SoundEffects) SoundEffects.playClick(); switchAuthMode('register')" class="text-teal-600 font-bold hover:underline">Yerel (Cihaz) Hesabı Oluşturun</a>`;
+        if (switchPrompt) switchPrompt.innerHTML = `Yerel hesabınız yok mu? <button type="button" onclick="if(window.SoundEffects) SoundEffects.playClick(); switchAuthMode('register')" class="text-teal-600 font-bold hover:underline">Yerel (Cihaz) Hesabı Oluşturun</button>`;
       } else {
         if (regBtn) regBtn.className = "flex-1 py-2 text-xs font-bold rounded-lg bg-white text-navy-900 shadow-sm transition cursor-pointer";
         if (loginBtn) loginBtn.className = "flex-1 py-2 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition cursor-pointer";
         if (confirmContainer) confirmContainer.classList.remove("hidden");
         if (submitBtn) submitBtn.innerHTML = `<span>Hesap Oluştur</span> <i class="fa-solid fa-user-plus" aria-hidden="true"></i>`;
         if (subtitle) subtitle.textContent = "Birkaç saniyede yeni hesap oluşturun";
-        if (switchPrompt) switchPrompt.innerHTML = `Zaten yerel hesabınız var mı? <a href="javascript:void(0)" onclick="if(window.SoundEffects) SoundEffects.playClick(); switchAuthMode('login')" class="text-teal-600 font-bold hover:underline">Yerel Giriş Yapın</a>`;
+        if (switchPrompt) switchPrompt.innerHTML = `Zaten yerel hesabınız var mı? <button type="button" onclick="if(window.SoundEffects) SoundEffects.playClick(); switchAuthMode('login')" class="text-teal-600 font-bold hover:underline">Yerel Giriş Yapın</button>`;
       }
     }
 
@@ -1177,16 +1177,21 @@ let currentAuthMode = "login";
         showToast("İnternet Gerekli", "Bulut hesabını silmek için internet bağlantısı gerekir. Verileriniz silinmedi.", "warning");
         return;
       }
-      const firstConfirm = confirm(isCloudAccount
-        ? `${displayName} bulut hesabı TAMAMEN silinecek: giriş bilgileriniz, buluttaki tüm sağlık kayıtlarınız ve bu tarayıcıdaki kopyaları. Diğer cihazlarınızda da erişim biter. Bu işlem geri alınamaz. Devam etmek istiyor musunuz?`
-        : `${displayName} hesabına ait VitaTakip verileri bu tarayıcıdan kalıcı olarak silinecek. Bu işlem geri alınamaz. Devam etmek istiyor musunuz?`);
-      if (!firstConfirm) return;
-      const typedConfirm = prompt('Onaylamak için SİL yazın.');
-      // "SİL", "sil", "SIL", "Sil" hepsi kabul edilir (klavyede İ/I ve büyük/küçük harf farkı yüzünden sessiz iptal olmasın).
-      const normalizedConfirm = String(typedConfirm || "").trim().toLocaleUpperCase("tr-TR").replace(/I/g, "İ");
-      if (normalizedConfirm !== "SİL") {
+      const confirmText = isCloudAccount
+        ? `${displayName} bulut hesabı TAMAMEN silinecek: giriş bilgileriniz, buluttaki tüm sağlık kayıtlarınız ve bu tarayıcıdaki kopyaları. Diğer cihazlarınızda da erişim biter. Bu işlem geri alınamaz.`
+        : `${displayName} hesabına ait VitaTakip verileri bu tarayıcıdan kalıcı olarak silinecek. Bu işlem geri alınamaz.`;
+      // Ö8: sayfa içi onay (js/silme-onay.js; "SİL" yazılınca etkin). Modül yoksa tarayıcı pencereleri yedek yoldur.
+      let approved;
+      if (window.VitaDeleteConfirm) {
+        approved = await window.VitaDeleteConfirm.ask({ title: isCloudAccount ? "Hesabı kalıcı olarak sil" : "Verileri kalıcı olarak sil", message: confirmText });
+      } else {
+        // "SİL", "sil", "SIL", "Sil" hepsi kabul edilir (klavyede İ/I ve büyük/küçük harf farkı yüzünden sessiz iptal olmasın).
+        approved = confirm(confirmText + " Devam etmek istiyor musunuz?") && String(prompt('Onaylamak için SİL yazın.') || "").trim().toLocaleUpperCase("tr-TR").replace(/I/g, "İ") === "SİL";
+      }
+      if (!approved) {
         const notice = document.getElementById("authNoticeMsg");
         if (notice) { notice.textContent = "Silme işlemi iptal edildi. Verileriniz korundu."; notice.classList.remove("hidden"); }
+        if (typeof showToast === "function") showToast("Silme iptal edildi", "Verileriniz korundu.", "info");
         return;
       }
       // Bulut hesabı: önce sunucuda silinir (giriş kaydı + profil + buluttaki veriler). Başarısızsa yerel veriye DOKUNULMAZ.

@@ -947,7 +947,8 @@
           if (status) status.textContent = "İlaç kutusundaki barkodu / karekodu çerçeveye hizalayın.";
           const tick = async () => {
             if (!vitaMedCam.loop || !video) return;
-            try { const codes = await detector.detect(video); if (codes && codes[0]?.rawValue) { onCode(codes[0].rawValue); return; } } catch (_) {}
+            // Geçersiz/okunamayan kodda onCode kamerayı açık bırakır: tarama da sürmeli (yalnız kabul edilen kodda durur)
+            try { const codes = await detector.detect(video); if (codes && codes[0]?.rawValue) { onCode(codes[0].rawValue); if (handled) return; } } catch (_) {}
             if (vitaMedCam.loop) setTimeout(tick, 200);
           };
           tick();

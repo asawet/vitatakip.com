@@ -26,3 +26,28 @@ export async function boot(opts = {}) {
   return { b, p, errs };
 }
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* Hesap silmenin sayfa içi onay penceresini (js/silme-onay.js) gerçek arayüz üzerinden yanıtlar: pencere açılınca
+   metni window.__vdcLog'a yazar, window.__vdcAnswer'ı (varsayılan "SİL") kutuya yazar; düğme etkinse "Kalıcı olarak sil",
+   değilse "Vazgeç" tıklanır. Eskiden tarayıcının confirm/prompt pencerelerine p.on('dialog') ile verilen yanıtın karşılığı. */
+export async function autoDeleteConfirm(p, answer = 'SİL') {
+  const install = a => {
+    window.__vdcAnswer = a; window.__vdcLog = window.__vdcLog || [];
+    if (window.__vdcObs) return;
+    const run = () => {
+      const m = document.getElementById('vitaDeleteConfirm');
+      if (!m || m.hidden || m.dataset.autoAnswered === '1') { if (m && m.hidden) m.dataset.autoAnswered = ''; return; }
+      m.dataset.autoAnswered = '1';
+      window.__vdcLog.push(m.querySelector('[data-vdc-msg]').textContent);
+      setTimeout(() => {
+        const i = m.querySelector('#vdcInput'); i.value = window.__vdcAnswer; i.dispatchEvent(new Event('input', { bubbles: true }));
+        const ok = m.querySelector('[data-vdc-ok]');
+        (ok.disabled ? m.querySelector('.vdc-cancel') : ok).click();
+      }, 30);
+    };
+    const start = () => { window.__vdcObs = new MutationObserver(run); window.__vdcObs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); };
+    if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+  };
+  await p.evaluateOnNewDocument(install, answer);
+  await p.evaluate(install, answer);
+}

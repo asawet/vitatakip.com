@@ -26,14 +26,18 @@ const JS = [
   'js/lab-trend.js', 'js/recharts-lab-dashboard.js',
   // Bulut modülleri açılıştan ÖNCE: 19-app-startup defer sırasında hemen çalışır (readyState "interactive"),
   // kayıtlı bulut oturumunu ve giriş ekranı panelini tanıyabilmesi için VitaCloud/VitaAuthUI hazır olmalı.
-  'js/bulut.js', 'js/bulut-giris.js', 'js/bulut-esitleme.js', 'js/bulut-tasima.js', 'js/bulut-ai.js', 'js/bulut-sifre.js', 'js/hesap-guvenlik.js', 'js/doktorum.js', 'js/doktor-paneli.js', 'js/doktor-davet.js', 'js/yonetici.js', 'js/app/19-app-startup.js',
-  'js/legal-onboarding.js', 'js/medical-drawer.js', 'js/doctor-tests.js', 'js/clinical-simple.js', 'js/report-simple.js',
+  'js/bulut.js', 'js/bulut-giris.js', 'js/bulut-esitleme.js', 'js/bulut-tasima.js', 'js/bulut-ai.js', 'js/bulut-sifre.js', 'js/hesap-guvenlik.js', 'js/silme-onay.js', 'js/doktorum.js', 'js/doktor-paneli.js', 'js/doktor-davet.js', 'js/yonetici.js', 'js/app/19-app-startup.js',
+  'js/medical-drawer.js', 'js/doctor-tests.js', 'js/clinical-simple.js', 'js/report-simple.js',
   'js/age-stage.js', 'js/day-compact.js', 'js/add-sup-simple.js', 'js/scanner-simple.js', 'js/ui-enhancements.js',
   'js/compact-labs-neyim.js', 'js/neyimvar-final-tidy.js', 'js/simplify-ui.js', 'js/ayarlar-akordeon.js', 'js/evidence-guide.js',
   'js/neyim-wizard.js', 'js/visual-reference.js', 'js/egfr-calculator.js', 'js/pwa-install.js', 'js/gorsel-coz.js', 'js/profil-foto.js', 'js/takviye-sayfa.js', 'js/ilac-sayfa.js', 'js/izin-merkezi.js', 'js/ana-sekmeler.js', 'js/profil-adimlar.js', 'js/tema.js', 'js/boyut-ayari.js', 'js/kaynak-bilgi.js', 'js/kontrol-hatirlatma.js', 'js/paylasim-karti.js'
 ];
 
-const banner = f => `\n/* ===== ${f} ===== */\n`;
+/* Erken paket (app.0.js): öteki paketlerden ÖNCE ve bağımsız çalışır — ilk açılıştaki yasal onay kartı 1,4 MB JS'yi
+   beklemeden çizilir (Lighthouse LCP). Bu dosyalar başka dosyaların genel adlarına yalnız tıklama anında (typeof ile) bakar. */
+const EARLY = ['js/legal-onboarding.js'];
+
+const banner = f =>`\n/* ===== ${f} ===== */\n`;
 /* Yazı boyutu ayarı (Ayarlar > Yazı ve simge boyutu, js/boyut-ayari.js): px/rem cinsinden her yazı boyutu ve satır yüksekliği
    --vt-text-scale ile çarpılır. Kaynak CSS dosyaları değişmez; ölçek 1 iken hesaplanan değerler birebir aynıdır.
    (Kök font-size büyütülseydi yalnız rem değerleri büyür, ~900 adet "text-[10px]" sınıfı küçük kalırdı.) */
@@ -83,7 +87,12 @@ const chunkOut = groups.map((files, i) => {
   catch (e) { console.error(`KÜÇÜLTÜLMÜŞ PARÇA HATASI (app.${i + 1}.js):`, e.message); process.exit(1); }
   return out;
 });
-const hash = crypto.createHash('sha256').update(cssOut).update(chunkOut.join('\n'))
+const earlySrc = EARLY.map(f => banner(f) + rd(f) + '\n;').join('\n');
+const earlyOut = minify(earlySrc, 'js') || earlySrc;
+try { new vm.Script(earlyOut, { filename: 'js/app.0.js' }); } catch (e) { console.error('ERKEN PAKET HATASI:', e.message); process.exit(1); }
+// Simgeler de sürüme girer: simge değişince servis çalışanı önbelleği yenilenir (yoksa eski simge önbellekte kalırdı)
+const iconBytes = fs.readdirSync(path.join(root, 'icons')).sort().map(f => fs.readFileSync(path.join(root, 'icons', f)));
+const hash = crypto.createHash('sha256').update(cssOut).update(earlyOut).update(Buffer.concat(iconBytes)).update(chunkOut.join('\n'))
   .update(rd('index.html').replace(/\?v=[0-9a-f]{10}/g, '')).update(rd('manifest.json')).digest('hex').slice(0, 10);
 
 wr('css/app.css', '/* VitaTakip — derlenmiş stil. Elle düzenlemeyin; kaynak: css/*.css, derleme: node tools/build.mjs */\n' + cssOut);
@@ -93,6 +102,9 @@ const jsFiles = chunkOut.map((out, i) => {
   wr(name, `/* VitaTakip — derlenmiş paket ${i + 1}/${chunkOut.length} (${groups[i].length} dosya). Elle düzenlemeyin; kaynak: js/, derleme: node tools/build.mjs */\n` + out);
   return `./${name}?v=${hash}`;
 });
+wr('js/app.0.js', `/* VitaTakip — erken paket (${EARLY.join(', ')}). Elle düzenlemeyin; kaynak: js/, derleme: node tools/build.mjs */
+` + earlyOut);
+jsFiles.unshift(`./js/app.0.js?v=${hash}`); // belge sırasında ilk: öteki paketleri beklemeden çalışır
 
 /* index.html: işaretler arasını güncelle */
 let html = rd('index.html');
@@ -111,7 +123,7 @@ wr('index.html', html);
 const icons = fs.readdirSync(path.join(root, 'icons')).map(f => `./icons/${f}`);
 const fonts = fs.readdirSync(path.join(root, 'vendor/fontawesome/webfonts')).map(f => `./vendor/fontawesome/webfonts/${f}`);
 const referenced = new Set();
-for (const f of ['index.html', 'manifest.json', ...JS]) {
+for (const f of ['index.html', 'manifest.json', ...EARLY, ...JS]) {
   // data/*.json: takviye ve ilaç katalogları da çevrimdışı önbelleğe alınır.
   for (const m of rd(f).matchAll(/["'`(]\.?\/?((?:vendor|img|icons|data)\/[A-Za-z0-9_./-]+\.(?:js|json|png|jpe?g|webp|svg|woff2))["'`)]/g)) referenced.add(`./${m[1]}`);
 }

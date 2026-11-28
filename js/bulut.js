@@ -65,7 +65,9 @@
   var authStorage = {
     getItem: function (k) {
       var s = ssGet(k), l = lsGetRaw(k);
-      if (s === null) return l; // yeni sekme / yeniden açılış: hatırlanan hesap
+      // Yeni sekme / yeniden açılış: hatırlanan hesap bu sekmeye sabitlenir. Böylece başka sekmede başka hesaba
+      // girilince bu sekme kendi hesabında kalır; aynı hesaptan çıkış yapılınca da çıkış algılanır (js/bulut-giris.js)
+      if (s === null) { if (l !== null) ssSet(k, l); return l; }
       if (l !== null && sessionUid(l) === sessionUid(s) && sessionExp(l) > sessionExp(s)) { ssSet(k, l); return l; }
       return s;
     },

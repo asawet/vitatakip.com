@@ -1,11 +1,12 @@
 /* MANUEL — gerçek "ai-proxy" Edge Function + gerçek Gemini (VitaTakip'in ücretsiz anahtarı; 1-2 istek harcar).
    Kayıt → soru (ad ayıklanarak) → yanıt + model + kota sayacı → hesabı uygulama içinden siler (kendi kendini temizler).
    Çalıştırma: VT_PORT=8090 node tests/manuel/bulut-ai-gercek.mjs */
-import { boot, sleep } from '../lib.mjs';
+import { boot, sleep, autoDeleteConfirm } from '../lib.mjs';
 const { b, p, errs } = await boot({ register: false });
 await p.setViewport({ width: 390, height: 844 });
 p.setDefaultTimeout(60000);
-p.on('dialog', d => (d.type() === 'prompt' ? d.accept('SİL') : d.accept()));
+// Hesap silme onayı sayfa içi pencerededir (js/silme-onay.js): tests/lib.mjs autoDeleteConfirm yanıtlar
+p.on('dialog', d => d.accept()); await autoDeleteConfirm(p, 'SİL');
 const results = []; const log = (n, ok, d) => { results.push(ok); console.log((ok ? 'OK   ' : 'FAIL ') + n + (d ? ' -> ' + d : '')); };
 const uname = 'vt_ai_' + Date.now().toString(36).slice(-6);
 await p.evaluate(u => { VitaAuthUI.showCloud(); VitaAuthUI.setMode('register'); VitaAuthUI.setKind('username'); cloudInputFullName.value = 'Zeynep Deneme'; cloudInputIdentifier.value = u; cloudInputPassword.value = 'testpass123'; cloudInputPasswordConfirm.value = 'testpass123'; cloudConsentCheckbox.checked = true; }, uname);

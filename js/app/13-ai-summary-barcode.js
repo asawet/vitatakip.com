@@ -91,10 +91,11 @@ window.VitaAIChat = VitaAIChat;
         const target = event.target && event.target.closest ? event.target.closest("button, [role='button'], .anamnesis-card") : null;
         if (target && !target.disabled) target.classList.add("vita-is-pressed");
       }, { passive: true });
-      ["pointerup", "pointercancel", "pointerleave"].forEach(type => {
-        document.addEventListener(type, event => {
-          const target = event.target && event.target.closest ? event.target.closest("button, [role='button'], .anamnesis-card") : null;
-          if (target) target.classList.remove("vita-is-pressed");
+      // Bırakma düğmenin dışında olabilir (basılı sürükleme): basılı görünen her öğe temizlenir
+      // (pointerleave kabarcıklanmadığı için document üzerinde hiç tetiklenmiyordu)
+      ["pointerup", "pointercancel"].forEach(type => {
+        document.addEventListener(type, () => {
+          document.querySelectorAll(".vita-is-pressed").forEach(el => el.classList.remove("vita-is-pressed"));
         }, { passive: true });
       });
 
@@ -1106,7 +1107,8 @@ window.VitaAIChat = VitaAIChat;
 
       if (vitaHtml5QrCodeScanner) {
         try {
-          vitaHtml5QrCodeScanner.stop().then(() => vitaHtml5QrCodeScanner?.clear()).catch(() => {});
+          const qr = vitaHtml5QrCodeScanner; // aşağıda null yapılıyor: clear() aynı örnekte çalışsın
+          qr.stop().then(() => { try { qr.clear(); } catch (_) {} }).catch(() => {});
         } catch (_) {}
         vitaHtml5QrCodeScanner = null;
       }
@@ -1880,8 +1882,7 @@ window.VitaAIChat = VitaAIChat;
 
     function storeVitaFeedbackEntries(entries) {
       try {
-        safeLocalStorageSetItem(getVitaFeedbackStorageKey(), JSON.stringify(entries));
-        return true;
+        return safeLocalStorageSetItem(getVitaFeedbackStorageKey(), JSON.stringify(entries)) !== false; // depolama dolu/kapalıysa başarısız sayılır
       } catch (error) {
         showToast("Kayıt yapılamadı", "Tarayıcı depolama alanı dolu veya kullanılamıyor olabilir.", "error");
         return false;

@@ -32,7 +32,8 @@
     if (!home.wrap) return;
     home.idx = i > 0 ? 1 : 0; // kaydırma -1 verebilir (ilk sekmede sağa kaydırma): ilk sekmede kalır
     home.track.style.transform = "translateX(" + (-100 * home.idx) + "%)";
-    home.panes.forEach(function (p, n) { var on = n === home.idx; p.setAttribute("aria-hidden", on ? "false" : "true"); p.classList.toggle("is-active", on); });
+    // Gizli sekme klavyeyle de erişilemez (inert): aria-hidden içinde odaklanılabilir öğe kalmasın
+    home.panes.forEach(function (p, n) { var on = n === home.idx; p.setAttribute("aria-hidden", on ? "false" : "true"); p.inert = !on; p.classList.toggle("is-active", on); });
     home.dots.forEach(function (d, n) { var on = n === home.idx; d.classList.toggle("is-on", on); d.setAttribute("aria-selected", on ? "true" : "false"); });
     homeHeight();
     // Seçili sekme yalnızca bellekte tutulur (gizlilik kuralı: oturum deposunda yalnızca oturum kimliği).

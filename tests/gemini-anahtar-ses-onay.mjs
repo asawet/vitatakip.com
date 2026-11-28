@@ -115,7 +115,7 @@ const used = gens.at(-1);
 const chat = await p.evaluate(() => ({ text: document.getElementById('vita-ai-chatbox').innerText, gemini: /GEMINI_YANITI/.test(document.getElementById('ai-chat-messages').innerText) }));
 log('Onaydan sonra soru Gemini\'ye gider; ilk model kota hatası verince yedek modele geçilir', chat.gemini && gens[0] === firstModel && used && used !== firstModel, gens.join(' → '));
 log('Sohbet ekranında model adı gösterilmez', !/gemini-\d/.test(chat.text));
-const badge = await p.evaluate(() => { const el = document.getElementById('geminiActiveModelBadge'); return { text: el.textContent, note: document.getElementById('geminiActiveModelNote').textContent, tag: el.tagName, ro: el.getAttribute('aria-readonly'), inSettings: Boolean(el.closest('#view-settings')), editable: el.isContentEditable }; });
+const badge = await p.evaluate(() => { const el = document.getElementById('geminiActiveModelBadge'); return { text: el.textContent, note: document.getElementById('geminiActiveModelNote').textContent, tag: el.tagName, ro: el.getAttribute('data-readonly'), inSettings: Boolean(el.closest('#view-settings')), editable: el.isContentEditable }; });
 log('Ayarlar\'daki aktif model rozeti geçilen modeli gösterir ve geçişi belirtir', badge.text === used && /geçildi/.test(badge.note) && badge.inSettings, JSON.stringify(badge));
 log('Aktif model göstergesi salt okunur (giriş/seçim alanı değil)', badge.tag === 'SPAN' && badge.ro === 'true' && !badge.editable);
 G.failModels = new Set();

@@ -1,9 +1,10 @@
 /* JSON yedekleme ↔ tarayıcı (localStorage) tam döngüsü: veri gir → "Yedek İndir" → hesabı sil → yeni hesap →
    "Yedekten Geri Yükle" → profil, ilaçlar, takviyeler, sıvı, tahliller, tahlil geçmişi, belirtiler, hekim notu geri gelir
    ve sayfa yenilendikten sonra da localStorage'da kalır. */
-import { boot, sleep } from './lib.mjs';
+import { boot, sleep, autoDeleteConfirm } from './lib.mjs';
 const { b, p, errs } = await boot();
-p.on('dialog', d => (d.type() === 'prompt' ? d.accept('SİL') : d.accept()));
+// Hesap silme onayı sayfa içi pencerededir (js/silme-onay.js): tests/lib.mjs autoDeleteConfirm yanıtlar
+p.on('dialog', d => d.accept()); await autoDeleteConfirm(p, 'SİL');
 await p.evaluate(() => { try { closeProfileModal(); } catch (e) {} try { finishVitaSpotlightTour(true); } catch (e) {} });
 const results = []; const log = (n, ok, d) => { results.push(ok); console.log((ok ? 'OK   ' : 'FAIL ') + n + (d ? ' -> ' + d : '')); };
 

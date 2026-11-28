@@ -148,8 +148,9 @@
   function preview() { if (!canvas) canvas = document.createElement("canvas"); draw(canvas); var img = document.getElementById("vpkPreview"); if (img) img.src = canvas.toDataURL("image/png"); }
   function open() {
     var m = ensureModal(), all = rows();
-    if (!sel.keys.length) sel.keys = all.slice(0, MAX).map(function (r) { return r.key; });
+    // Önce artık olmayan tahliller ayıklanır, seçim boş kaldıysa varsayılanlar seçilir (hesap/tahlil değişince kart boş açılmasın)
     sel.keys = sel.keys.filter(function (k) { return all.some(function (r) { return r.key === k; }); });
+    if (!sel.keys.length) sel.keys = all.slice(0, MAX).map(function (r) { return r.key; });
     document.getElementById("vpkParams").innerHTML = all.length ? all.map(function (r) {
       return '<label class="vpk-opt"><input type="checkbox" name="vpkKey" value="' + esc(r.key) + '"' + (sel.keys.indexOf(r.key) >= 0 ? " checked" : "") + '> ' + esc(r.name) + ' <b>' + esc(fmt(r.value)) + '</b> <small>' + esc(r.unit || "") + '</small></label>';
     }).join("") : '<p class="vkb-sum">Henüz kayıtlı tahlil değeri yok. Tahliller ekranından ekleyebilirsiniz.</p>';

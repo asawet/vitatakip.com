@@ -124,11 +124,23 @@
     retryDelay = Math.min(retryDelay * 2, 5 * 60 * 1000);
   }
 
-  async function flush() {
+  /* Gönderim ve çekme sıraya alınır: ikisi aynı anda çalışırsa çekme, gönderim sürerken yapılan yerel bir değişikliği
+     buluttaki eski kopyayla ezebilir; hesap değişirken süren eski çekme de yeni hesabın ilk çekmesini atlatabilirdi. */
+  var syncChain = Promise.resolve();
+  function serial(fn) {
+    return function () {
+      var args = arguments, self = this;
+      var run = syncChain.then(function () { return fn.apply(self, args); });
+      syncChain = run.catch(function () {});
+      return run;
+    };
+  }
+
+  var flush = serial(async function flush() {
     var uid = activeCloudUid();
     if (!uid || flushing || forgotten[uid]) return { ok: false, skipped: true };
     var meta = readMeta(uid);
-    if (!meta.initialPullDone) { pull({ force: true }); return { ok: false, skipped: true }; } // VERİ KAYBI KORUMASI
+    if (!meta.initialPullDone) { setTimeout(function () { pull({ force: true }); }, 0); return { ok: false, skipped: true }; } // VERİ KAYBI KORUMASI (sıradaki iş olarak)
     var q = readQueue(uid);
     var stores = Object.keys(q).filter(function (s) { return STORE_SET[s]; });
     if (!stores.length) { updateStatus(); return { ok: true, sent: 0 }; }
@@ -170,15 +182,15 @@
     } catch (e) {
       var d = cloud().describeError(e);
       status.error = d.code === "network" ? "" : d.message;
-      setState(d.code === "network" ? "offline" : "error");
       if (/check constraint|user_stores_data_size/i.test(String(e && e.message))) status.error = "Bir kayıt bulut sınırını (2 MB) aşıyor; bu cihazda saklanmaya devam ediyor.";
+      setState(d.code === "network" ? "offline" : "error"); // ileti önce yazılır, gösterge hemen doğru metni gösterir
       scheduleRetry();
       return { ok: false, error: d.message };
     } finally { flushing = false; }
-  }
+  });
 
   /* ---------------- Çekme ---------------- */
-  async function pull(opts) {
+  var pull = serial(async function pull(opts) {
     opts = opts || {};
     var uid = activeCloudUid();
     if (!uid || pulling || forgotten[uid]) return { ok: false, skipped: true };
@@ -189,7 +201,7 @@
       var c = await cloud().getClient();
       var res = await c.from("user_stores").select("store, data, updated_at").eq("user_id", uid);
       if (res.error) throw res.error;
-      if (activeCloudUid() !== uid) return { ok: false, skipped: true };
+      if (activeCloudUid() !== uid) { setState(pendingCount() ? "pending" : "synced"); return { ok: false, skipped: true }; } // hesap değişti: "Eşitleniyor…" takılı kalmasın
       lastPullAt = Date.now();
       var meta = readMeta(uid), q = readQueue(uid);
       var first = !meta.initialPullDone;
@@ -238,7 +250,7 @@
       setState(d.code === "network" ? "offline" : "error");
       return { ok: false, error: d.message };
     } finally { pulling = false; }
-  }
+  });
 
   /* Buluttan gelen veriyle uygulamayı yeniden yükler. IndexedDB yedeği daha eski kalmalı: zaman damgası ilerletilir. */
   function reloadAppData(uid, applied, first, silent) {

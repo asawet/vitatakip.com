@@ -1,9 +1,10 @@
 /* Denetim düzeltmelerinin regresyon testi: yedekleme köprüsü, içe aktarma doğrulaması, sahte fotoğraf tanıma,
    uydurma barkodlar, hesap silme, tahlil aralık kontrolü, eksik profil, ALT, belirti tutarlılığı, çoklu sekme, yedek hatırlatması. */
-import { boot, sleep } from './lib.mjs';
+import { boot, sleep, autoDeleteConfirm } from './lib.mjs';
 const { b, p, errs } = await boot();
 p.setDefaultTimeout(30000);
-p.on('dialog', d => (d.type() === 'prompt' ? d.accept('SİL') : d.accept()));
+// Hesap silme onayı sayfa içi pencerededir (js/silme-onay.js): tests/lib.mjs autoDeleteConfirm yanıtlar
+p.on('dialog', d => d.accept()); await autoDeleteConfirm(p, 'SİL');
 await p.evaluate(() => { try { closeProfileModal(); } catch (e) {} document.getElementById('vitaSpotlightLayer')?.classList.add('hidden'); });
 const results = []; const log = (n, ok, d) => { results.push(ok); console.log((ok ? 'OK   ' : 'FAIL ') + n + (d ? ' -> ' + d : '')); };
 

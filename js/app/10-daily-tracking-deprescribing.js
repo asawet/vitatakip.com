@@ -495,6 +495,7 @@
     let addSupHtml5QrInstance = null;
     let addSupMediaStream = null;
     let addSupScanLoopActive = false;
+    let addSupZxingControls = null; // ZXing yedek okuyucu: kapatılabilsin diye denetimi saklanır
 
     function populateAddSupQuickDbSelect() {
       const sel = document.getElementById("addSupQuickDbSelect");
@@ -510,6 +511,7 @@
 
     function stopScanner() {
       addSupScanLoopActive = false;
+      if (addSupZxingControls) { try { addSupZxingControls.stop(); } catch (e) {} addSupZxingControls = null; }
       if (addSupHtml5QrInstance) {
         const inst = addSupHtml5QrInstance;
         addSupHtml5QrInstance = null;
@@ -690,10 +692,12 @@
             const reader = new zxing.BrowserMultiFormatReader();
             addSupScanLoopActive = true;
             if (statusEl) statusEl.textContent = "Kamera aktif (ZXing). Barkodu çerçeveye hizalayın...";
-            await reader.decodeFromVideoDevice(undefined, videoEl, (res) => {
+            // Açık olan kamera akışı kullanılır (decodeFromVideoDevice ikinci bir akış açıyor ve kapatılamıyordu)
+            addSupZxingControls = await reader.decodeFromVideoElement(videoEl, (res) => {
               const key = res && res.getText && addSupScanLoopActive ? acceptAddSupScan(res.getText()) : "";
               if (key) handleAddSupBarcodeDecoded(key);
             });
+            if (!addSupScanLoopActive && addSupZxingControls) { try { addSupZxingControls.stop(); } catch (e) {} addSupZxingControls = null; }
           } catch (_) {
             if (statusEl) {
               statusEl.textContent = "Kamera açık. Barkod algılanamazsa 'Fotoğraftan barkod oku' düğmesini kullanın veya ürün adını yazın.";
@@ -880,6 +884,11 @@
           aiHint.classList.toggle("hidden", hasKey && hasConsent);
         }
         return result;
+      }).catch(() => {
+        // Beklenmeyen hata: geri bildirim "aranıyor"da takılı kalmasın
+        if (addSupLastLookup && addSupLastLookup.barcode === barcodeKey) addSupLastLookup = { barcode: barcodeKey, source: "none" };
+        showAddSupFeedback(`Barkod (${barcodeKey}) şu an aranamadı. Ürün adını yazarak ekleyebilir veya tekrar deneyebilirsiniz.`, "warning");
+        return { found: false, error: true };
       });
     }
 
@@ -2326,6 +2335,7 @@
           window.__vitaChartLoadingPromise = loadVitaOptionalScript("./vendor/chartjs/chart.umd.js", "Chart", 12000)
             .then(() => { window.__vitaChartLoadingPromise = null; renderBiomarkerTrendChart(); })
             .catch(error => {
+              window.__vitaChartLoadingPromise = null; // sonraki açılışta yeniden denensin ("yükleniyor"da takılı kalmasın)
               console.warn("Trend grafiği kitaplığı yüklenemedi; uygulamanın diğer bölümleri kullanılmaya devam edebilir.", error);
               if (rangeText) rangeText.textContent = "Trend grafiği yüklenemedi. İnternet bağlantınızı kontrol edin; tahlil kaydı ve uygulamanın diğer bölümleri kullanılabilir.";
             });

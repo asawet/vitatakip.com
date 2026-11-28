@@ -1,8 +1,9 @@
 /* Yerel hesap şifresi: PBKDF2 + kullanıcı başına tuz, Türkçe karakter çakışması yok, eski kayıtların taşınması. */
-import { boot, sleep } from './lib.mjs';
+import { boot, sleep, autoDeleteConfirm } from './lib.mjs';
 const { b, p, errs } = await boot({ register: false });
-let promptAnswer = 'SİL';
-p.on('dialog', d => (d.type() === 'prompt' ? d.accept(promptAnswer) : d.accept()));
+// Hesap silme onayı sayfa içi pencerededir (js/silme-onay.js): tests/lib.mjs autoDeleteConfirm yanıtlar
+p.on('dialog', d => d.accept()); await autoDeleteConfirm(p, 'SİL');
+const setAnswer = a => p.evaluate(a => { window.__vdcAnswer = a; }, a);
 const results = []; const log = (n, ok, d) => { results.push(ok); console.log((ok ? 'OK   ' : 'FAIL ') + n + (d ? ' -> ' + d : '')); };
 
 const auth = async (mode, name, pass) => {
@@ -53,10 +54,10 @@ const r5 = await auth('login', 'Eski Kullanici', 'eskisifre123');
 log('Taşındıktan sonra da giriş yapılır', r5.uid === 'usr_eski_1');
 
 /* 5) Hesap silme onayı: "hayır" iptal eder; küçük harf "sil" de kabul edilir */
-promptAnswer = 'hayır';
+await setAnswer('hayır');
 await p.evaluate(() => deleteMyAccountData()); await sleep(800);
 log('Silme onayına "hayır" yazınca hesap kalır', (await usersDb()).some(u => u.id === 'usr_eski_1'));
-promptAnswer = 'sil';
+await setAnswer('sil');
 await p.evaluate(() => deleteMyAccountData()); await sleep(1200);
 log('Silme onayına küçük harf "sil" yazınca hesap silinir', !(await usersDb()).some(u => u.id === 'usr_eski_1'));
 

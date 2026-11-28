@@ -74,8 +74,7 @@
     Array.prototype.forEach.call(document.querySelectorAll("[data-cloud-acct]"), function (b) {
       var on = b.getAttribute("data-cloud-acct") === acct;
       b.classList.toggle("is-active", on);
-      b.setAttribute("aria-selected", on ? "true" : "false");
-      b.setAttribute("aria-pressed", on ? "true" : "false");
+      b.setAttribute("aria-selected", on ? "true" : "false"); // role="tab": aria-pressed geçersiz (aria-selected yeterli)
     });
     var reg = mode === "register";
     show($("cloudConsentRow"), reg && acct === "patient");

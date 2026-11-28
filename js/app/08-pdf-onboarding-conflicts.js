@@ -197,6 +197,66 @@ function applyParsedPdfValues() {
           source: "NIH ODS Omega-3 Fact Sheet / EFSA"
         },
         {
+          id: "DN_BLOOD_THINNER_VITAMIN_E",
+          drugCode: "blood_thinner",
+          drugName: "Kan Sulandırıcı / Antiagregan (Coumadin, Aspirin, Plavix, Eliquis)",
+          nutrientMatchers: ["e vitamini", "vitamin e ", "vitamin e-", "tokoferol", "tocopherol"], // "vitamin e " boşluklu: "multivitamin efervesan" eşleşmesin
+          severity: "warning",
+          severityLabel: "Kanama Riski Artabilir",
+          separationHours: null, // saat ayırmak kanama riskini azaltmaz
+          mechanism: "E vitamini trombosit işlevini azaltabilir; NIH ODS, antikoagülan veya antiagregan ilaç (ör. varfarin) kullananlarda kanama riskini artırabileceğini bildirir. Risk özellikle yüksek dozlarda (günde 400 IU üzeri) belirgindir.",
+          actionText: "E vitamini takviyesini hekiminize danışmadan başlamayınız ya da dozunu artırmayınız; varfarin kullanıyorsanız INR takibinizi aksatmayınız.",
+          source: "NIH ODS Vitamin E Fact Sheet"
+        },
+        {
+          id: "DN_BLOOD_THINNER_GINKGO",
+          drugCode: "blood_thinner",
+          drugName: "Kan Sulandırıcı / Antiagregan (Coumadin, Aspirin, Plavix, Eliquis)",
+          nutrientMatchers: ["ginkgo", "gingko"],
+          severity: "warning",
+          severityLabel: "Kanama Riski Artabilir",
+          separationHours: null, // saat ayırmak kanama riskini azaltmaz
+          mechanism: "Ginkgo biloba trombosit kümelenmesini azaltabilir; NCCIH, kan sulandırıcı ilaçlarla birlikte kanama riskinin artabileceğini ve ameliyat öncesi dikkat gerektiğini bildirir.",
+          actionText: "Ginkgo içeren ürünleri hekiminize danışmadan kullanmayınız; ameliyat veya diş çekimi öncesi hekiminize bildiriniz.",
+          source: "NCCIH Ginkgo"
+        },
+        {
+          id: "DN_BLOOD_THINNER_GARLIC",
+          drugCode: "blood_thinner",
+          drugName: "Kan Sulandırıcı / Antiagregan (Coumadin, Aspirin, Plavix, Eliquis)",
+          nutrientMatchers: ["sarımsak", "sarimsak", "garlic", "allisin", "allicin"],
+          severity: "warning",
+          severityLabel: "Kanama Riski Artabilir",
+          separationHours: null, // saat ayırmak kanama riskini azaltmaz
+          mechanism: "Sarımsak takviyeleri (yemekteki sarımsak değil, konsantre ürünler) kanı inceltici etki gösterebilir; NCCIH, kan sulandırıcı kullananlarda kanama riskinin artabileceğini bildirir.",
+          actionText: "Konsantre sarımsak takviyesini hekiminize danışmadan kullanmayınız; olağandışı morarma veya kanamada hekiminize başvurunuz.",
+          source: "NCCIH Garlic"
+        },
+        {
+          id: "DN_BLOOD_THINNER_TURMERIC",
+          drugCode: "blood_thinner",
+          drugName: "Kan Sulandırıcı / Antiagregan (Coumadin, Aspirin, Plavix, Eliquis)",
+          nutrientMatchers: ["zerdeçal", "zerdecal", "kurkumin", "curcumin", "turmeric"],
+          severity: "warning",
+          severityLabel: "Olası Kanama Riski (Sınırlı Kanıt)",
+          separationHours: null, // saat ayırmak kanama riskini azaltmaz
+          mechanism: "Kurkumin (zerdeçal) trombosit kümelenmesini azaltabilir; varfarinle birlikte kullanımda INR yükselmesi olgu olarak bildirilmiştir. Kanıt sınırlıdır.",
+          actionText: "Zerdeçal/kurkumin takviyesini hekiminize danışarak kullanınız; varfarin kullanıyorsanız başlarken INR kontrolünü konuşunuz.",
+          source: "MSKCC About Herbs: Turmeric"
+        },
+        {
+          id: "DN_BLOOD_THINNER_GINGER",
+          drugCode: "blood_thinner",
+          drugName: "Kan Sulandırıcı / Antiagregan (Coumadin, Aspirin, Plavix, Eliquis)",
+          nutrientMatchers: ["zencefil", "ginger"],
+          severity: "warning",
+          severityLabel: "Olası Kanama Riski (Sınırlı Kanıt)",
+          separationHours: null, // saat ayırmak kanama riskini azaltmaz
+          mechanism: "Yüksek doz zencefil takviyesinin trombosit işlevini etkileyebileceği bildirilmiştir; kan sulandırıcılarla birlikte kanama riski kuramsal olarak artabilir. Kanıt tutarsızdır; yemekteki miktarlar için geçerli değildir.",
+          actionText: "Zencefil takviyesini (kapsül/ekstre) hekiminize danışarak kullanınız; olağandışı morarma veya kanamada hekiminize başvurunuz.",
+          source: "MSKCC About Herbs: Ginger"
+        },
+        {
           id: "DN_PPI_IRON",
           drugCode: "ppi",
           drugName: "Mide Koruyucu PPI / Antiasit (Omeprazol, Pantoprazol, Lansoprazol)",
@@ -383,12 +443,12 @@ function applyParsedPdfValues() {
     }
 
     function itemMatchesNutrientKeywords(sup, matchers, excludeMatchers = []) {
-      const haystack = `${sup.name || ""} ${sup.formKey || ""} ${sup.selectedForm || ""} ${sup.doseText || ""}`.toLowerCase();
-      if (excludeMatchers && excludeMatchers.some(ex => haystack.includes(ex.toLowerCase()))) {
+      const haystack = vitaFoldLower(`${sup.name || ""} ${sup.formKey || ""} ${sup.selectedForm || ""} ${sup.doseText || ""}`);
+      if (excludeMatchers && excludeMatchers.some(ex => haystack.includes(vitaFoldLower(ex)))) {
         return false;
       }
       return matchers.some(m => {
-        const kw = m.toLowerCase();
+        const kw = vitaFoldLower(m);
         if (kw === "fe" || kw === "zn") {
           return new RegExp(`\\b${kw}\\b`, "i").test(haystack);
         }

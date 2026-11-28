@@ -509,10 +509,12 @@ function generateClinicalAnalysis({ profile, hasCurrentLab, hasArchivedLab, sele
   const labCtx = window.VitaLabInsights ? VitaLabInsights.cdssInputs() : null;
   const recentHistorySummary = getRecentHistoricalLabsSummary(3);
   const archVals = recentHistorySummary.archivedLatestValues || {};
+  // Boş alanlar (null/"") arşivdeki değerleri ezmez: yalnız dolu değerler üstüne yazılır
+  const filled = obj => Object.fromEntries(Object.entries(obj || {}).filter(([, v]) => v !== null && v !== undefined && v !== ""));
   const labs = {
     ...(archVals || {}),
-    ...(state.labValues || {}),
-    ...(labCtx && labCtx.values ? Object.fromEntries(Object.entries(labCtx.values).filter(([, v]) => v !== null && v !== undefined && v !== "")) : {})
+    ...filled(state.labValues),
+    ...(labCtx && labCtx.values ? filled(labCtx.values) : {})
   };
 
   const parsedAge = Number.isFinite(Number(activeProfile.age)) && Number(activeProfile.age) >= 1 && Number(activeProfile.age) <= 110
@@ -788,7 +790,7 @@ function runCDSSAnalysis(event) {
     const symptomsList = syncSelectedSymptomsFromDOM();
     state.selectedSymptomsArray = [...symptomsList];
     try {
-      if (typeof safeLocalStorageSetItem === "function") {
+      if (typeof safeLocalStorageRemoveItem === "function") {
         safeLocalStorageRemoveItem("vitatakip_selected_symptoms_array"); /* eski, kullanıcıya özel olmayan anahtar */
       }
     } catch (_) {}
@@ -825,7 +827,7 @@ function runCDSSAnalysis(event) {
       btn.disabled = false;
       btn.innerHTML = `<i class="fa-solid fa-clipboard-check"></i> <span>Sonuçları Gör</span>`;
     }
-    showClinicalResultsPage();
+    try { showClinicalResultsPage(); } catch (e2) { console.error("[VitaTakip] sonuç sayfası açılamadı:", e2); } // hata yeniden fırlamasın
     return null;
   }
 }
@@ -1735,6 +1737,7 @@ document.addEventListener("DOMContentLoaded", () => {
                   <select class="form-selector min-h-10 w-full appearance-none rounded-xl border border-teal-200 bg-gradient-to-br from-white to-teal-50 px-3 py-2 pr-9 text-xs font-black text-teal-950 shadow-sm transition hover:border-teal-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-100"
                     aria-label="${escapeHtmlText(p.name)} için farmasötik form"
                     onchange="if(window.SoundEffects) SoundEffects.playClick(); changeCDSSProtocolForm(${protocolIndex}, this.value)">
+                    ${availableForms.includes(p.selectedForm) ? "" : `<option value="" disabled selected>Form seçilmedi (hekimle belirlenir)</option>`}
                     ${availableForms.map(form => `<option value="${escapeHtmlText(form)}" ${p.selectedForm === form ? "selected" : ""}>${escapeHtmlText(form.replace(/_/g, " "))}</option>`).join("")}
                   </select>
                   <i aria-hidden="true" class="fa-solid fa-chevron-down pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-teal-700"></i>
@@ -1774,10 +1777,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function copyAiSummaryToClipboard() {
       const text = document.getElementById("aiSummaryTextContainer")?.innerText;
-      if (text) {
-        navigator.clipboard.writeText(text);
-        showToast("Kopyalandı", "Sentez panoya kopyalandı.", "info");
-      }
+      if (!text) return;
+      // Pano reddedebilir / desteklenmeyebilir: başarı yalnız gerçekten kopyalanınca bildirilir
+      const fail = () => showToast("Kopyalanamadı", "Bu tarayıcı panoya kopyalamaya izin vermedi; metni seçip elle kopyalayabilirsiniz.", "warning");
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => showToast("Kopyalandı", "Sentez panoya kopyalandı.", "info"), fail);
+        else fail();
+      } catch (_) { fail(); }
     }
 
     function setCDSSScheduleDays(selectAll) {

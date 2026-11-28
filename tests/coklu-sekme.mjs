@@ -133,6 +133,22 @@ const b7b = await B.evaluate(k => {
 }, KEY);
 log('Başka hesabın (daha yeni de olsa) belirteci bu sekmeye geçmez', b7b === ali, b7b);
 
+/* 8) Hatırlanan hesapla açılan yeni sekme oturumu kendine sabitler: başka sekmede başka hesaba girilse de kendi hesabında
+      kalır (önceden ortak kopyayı okuduğu için kimlik uyuşmazlığıyla gereksiz yere çıkış yapıyordu) */
+await B.evaluate(() => handleLogout()); await sleep(500);
+await loginAs(B, 'dr_ali', 'doktor1', true);
+const E = await newTab();
+const e8 = await E.evaluate(k => { const s = sessionStorage.getItem(k); return s ? JSON.parse(s).user.id : null; }, KEY);
+log('Hatırlanan hesapla açılan sekme oturumu sessionStorage’a sabitler', e8 === ali, String(e8));
+await E.evaluate(k => { // başka sekmede başka hesap "Beni hatırla" ile girdi: ortak kopya değişir
+  const other = { access_token: 'baskasi', refresh_token: 'r', expires_at: 9e12, user: { id: '00000000-0000-4000-8000-000000000000' } };
+  localStorage.setItem(k, JSON.stringify(other));
+}, KEY);
+const e8b = await who(E); await sleep(300);
+const e8c = await E.evaluate(() => activeUserId);
+log('Ortak kopya başka hesaba geçse de sekme kendi hesabında kalır (çıkış yok, istekler Ali adına)', e8b.app === ali && e8b.session === ali && e8b.server === ali && e8c === ali, JSON.stringify(e8b));
+await E.close();
+
 log('Sayfa hatası yok', errs.length === 0, errs.join(' | '));
 console.log(`ÖZET ${results.filter(Boolean).length}/${results.length}`);
 await b.close();
