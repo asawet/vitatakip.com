@@ -95,12 +95,14 @@ log('İlaç bildirimi aç/tok ve miktarı içerir ("— Aç karnına 2 tablet")'
 const other = await p.evaluate(today => { const m = normalizeVitaMedication({ name: 'X', frequency: 'plan', clocks: ['09:00'], days: [(today + 3) % 7] }); return getVitaMedicationDoses(m).length; }, TODAY);
 log('Belirli günlerdeki ilaç o gün değilse bugünkü listede yer almaz', other === 0);
 
-/* 4) Kamera: html5-qrcode başlatması askıda kalırsa 9 sn içinde yedek yönteme geçer ve barkodu okur */
+/* 4) Kamera: birincil okuyucu (VitaLiveScan, tam çözünürlük) barkodu okur ve kamerayı kapatır; html5-qrcode askıda kalsa da beklenmez */
 await p.evaluate(() => {
   openAddMedicationModal();
   window.ensureCameraPermissionForFeature = async () => true;
   window.Html5Qrcode = class { constructor() {} start() { return new Promise(() => {}); } stop() { return Promise.resolve(); } clear() {} };
-  const c = document.createElement('canvas'); c.width = 320; c.height = 240; c.getContext('2d').fillRect(0, 0, 320, 240);
+  // Gerçek kamera gibi sürekli kare üretsin (sabit canvas akışı kare vermez; okuyucu video hazır olmadan çözmez)
+  const c = document.createElement('canvas'); c.width = 320; c.height = 240; const cx = c.getContext('2d'); let n = 0;
+  window.__camDraw = setInterval(() => { cx.fillStyle = n++ % 2 ? '#111' : '#121212'; cx.fillRect(0, 0, 320, 240); }, 100);
   navigator.mediaDevices.getUserMedia = async () => c.captureStream(5);
   window.BarcodeDetector = class { constructor() {} async detect() { return [{ rawValue: '8699514010050' }]; } };
 });
@@ -110,7 +112,7 @@ let camOk = null;
 for (let i = 0; i < 30 && !camOk; i++) { await sleep(500); camOk = await p.evaluate(() => /Levotiron/.test(addMedName.value) ? addMedName.value : null); }
 const camState = await p.evaluate(() => ({ hidden: document.getElementById('addMedCamera').classList.contains('hidden'), start: !document.getElementById('btnAddMedStartCamera').classList.contains('hidden') }));
 log('Kamera askıda kalmaz: başlatma takılırsa yedek kamera akışına geçip barkodu okur ve kamerayı kapatır', !!camOk && camState.hidden && camState.start, `${camOk} · ${Date.now() - t0} ms · ${JSON.stringify(camState)}`);
-await p.evaluate(() => { delete window.BarcodeDetector; });
+await p.evaluate(() => { delete window.BarcodeDetector; clearInterval(window.__camDraw); });
 
 /* 5) Galeriden "Barkod fotoğrafı yükle": barkodsuz görsel reddedilir, barkodlu görsel eşleşir (ZXing, cihazda) */
 await p.evaluate(async () => { openAddMedicationModal(); __feed('addMedBarcodeGalleryInput', await __plainPng()); }); await sleep(2500);

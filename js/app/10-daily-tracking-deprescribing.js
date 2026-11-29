@@ -613,6 +613,39 @@
       if (stopBtn) stopBtn.classList.remove("hidden");
       if (statusEl) statusEl.textContent = "Kamera hazırlanıyor (EAN-13 / Karekod)...";
 
+      // 1) Birincil: kendi kamera akışımız + kameranın tam çözünürlüğünde okuma (js/app/18a VitaLiveScan). Olmazsa html5-qrcode.
+      if (window.VitaLiveScan && navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function" && videoEl) {
+        const myStream = { s: null };
+        try {
+          myStream.s = await navigator.mediaDevices.getUserMedia({ video: window.VITA_SCAN_VIDEO, audio: false });
+          if (wrapper && wrapper.classList.contains("hidden")) { myStream.s.getTracks().forEach(t => t.stop()); return; } // bu arada kapatıldı
+          addSupMediaStream = myStream.s;
+          if (readerEl) readerEl.classList.add("hidden");
+          videoEl.srcObject = addSupMediaStream;
+          videoEl.setAttribute("playsinline", "true"); videoEl.setAttribute("webkit-playsinline", "true"); videoEl.muted = true;
+          videoEl.classList.remove("hidden");
+          await Promise.race([Promise.resolve(videoEl.play()).catch(() => {}), new Promise(r => setTimeout(r, 3000))]);
+          if (typeof updateCameraPermissionUI === "function") updateCameraPermissionUI();
+          let done = false;
+          const ctl = await window.VitaLiveScan.start(videoEl, (text) => {
+            if (done || addSupMediaStream !== myStream.s) return; // kapatıldıktan sonra gelen gecikmeli okuma
+            const key = acceptAddSupScan(text);
+            if (key) { done = true; handleAddSupBarcodeDecoded(key); }
+          });
+          if (addSupMediaStream !== myStream.s) { if (ctl) ctl.stop(); return; }
+          if (ctl) {
+            addSupZxingControls = ctl; addSupScanLoopActive = true;
+            if (statusEl) statusEl.textContent = "Kamerayı takviye kutusunun barkoduna tutun (15–20 cm)...";
+            return;
+          }
+        } catch (_) { /* akış açılamadı: html5-qrcode ile denenir */ }
+        if (myStream.s) { try { myStream.s.getTracks().forEach(t => t.stop()); } catch (_) {} }
+        if (addSupMediaStream === myStream.s) addSupMediaStream = null;
+        try { videoEl.pause(); videoEl.srcObject = null; } catch (_) {}
+        videoEl.classList.add("hidden");
+        if (wrapper && wrapper.classList.contains("hidden")) return;
+      }
+
       let Html5QrClass = window.Html5Qrcode;
       if (typeof Html5QrClass !== "function" && typeof loadHtml5QrCodeLibrary === "function") {
         try {

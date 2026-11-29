@@ -1101,6 +1101,61 @@
     }
     window.VITA_SCAN_VIDEO = VITA_SCAN_VIDEO;
     window.vitaScanQrbox = vitaScanQrbox;
+
+    /* Canlı barkod okuyucu (ilaç ve takviye kamerası birincil yol). html5-qrcode okuma alanını EKRANDAKİ boyuta (~330 px)
+       küçültüp çözüyordu: kamera 1920×1080 verse de EAN çizgileri birbirine karışıyor, barkod ekranın yarısını
+       kaplamadıkça okunmuyordu (2026-11-29 ölçümü). Burada kare kameranın KENDİ çözünürlüğünde kesilir:
+       ekrandaki çerçevenin (.vsa-frame) videodaki karşılığı (biraz geniş) ve her 3. turda görünen alanın tamamı.
+       Çözücü: cihazın yerel okuyucusu (BarcodeDetector, Android) → yoksa ZXing (iPhone / masaüstü). */
+    const VitaLiveScan = {
+      async start(video, onText) {
+        let alive = true, tick = 0, busy = false;
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        let detector = null, zxReader = null;
+        if ("BarcodeDetector" in window) {
+          try {
+            const want = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "data_matrix", "qr_code"];
+            const sup = typeof window.BarcodeDetector.getSupportedFormats === "function" ? await window.BarcodeDetector.getSupportedFormats() : want;
+            const fm = want.filter(f => sup.includes(f));
+            if (fm.length) detector = new window.BarcodeDetector({ formats: fm });
+          } catch (_) { detector = null; }
+        }
+        if (!detector && typeof loadZXingBrowser === "function") {
+          try { const zx = await loadZXingBrowser(); zxReader = new zx.BrowserMultiFormatReader(new Map([[3, true]])); } catch (_) { zxReader = null; } // 3 = DecodeHintType.TRY_HARDER
+        }
+        if (!detector && !zxReader) return null;
+        // Ekranda görünen bölgenin (object-fit: cover) videodaki karşılığı; çerçeve kutunun %12 yan, %18 üst/alt içinde
+        const region = (full) => {
+          const vw = video.videoWidth, vh = video.videoHeight, cw = video.clientWidth, ch = video.clientHeight;
+          let x = 0, y = 0, w = vw, h = vh;
+          if (cw > 0 && ch > 0) { const s = Math.max(cw / vw, ch / vh); w = Math.min(vw, cw / s); h = Math.min(vh, ch / s); x = (vw - w) / 2; y = (vh - h) / 2; }
+          if (!full) { const mx = w * 0.06, my = h * 0.1; x += mx; y += my; w -= 2 * mx; h -= 2 * my; }
+          return { x, y, w, h };
+        };
+        const loop = async () => {
+          if (!alive) return;
+          if (!busy && video.readyState >= 2 && video.videoWidth > 0) {
+            busy = true;
+            try {
+              const r = region(tick % 3 === 2); tick++;
+              const maxW = detector ? 1920 : 1280, k = Math.min(1, maxW / r.w);
+              canvas.width = Math.max(1, Math.round(r.w * k)); canvas.height = Math.max(1, Math.round(r.h * k));
+              ctx.drawImage(video, r.x, r.y, r.w, r.h, 0, 0, canvas.width, canvas.height);
+              let text = "";
+              if (detector) { const codes = await detector.detect(canvas); text = codes && codes[0] && codes[0].rawValue ? String(codes[0].rawValue) : ""; }
+              else { try { const res = zxReader.decodeFromCanvas(canvas); text = res && res.getText ? String(res.getText()) : ""; } catch (_) { /* bu karede barkod yok */ } }
+              if (text && alive) onText(text);
+            } catch (_) { /* kare çizilemedi: sıradaki */ }
+            busy = false;
+          }
+          if (alive) setTimeout(loop, detector ? 80 : 60);
+        };
+        loop();
+        return { engine: detector ? "native" : "zxing", stop() { alive = false; } };
+      }
+    };
+    window.VitaLiveScan = VitaLiveScan;
     function vitaWithTimeout(promise, ms) {
       return Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))]);
     }
@@ -1128,6 +1183,28 @@
       };
       const inline = () => wrap?.querySelectorAll("video").forEach(v => { v.setAttribute("playsinline", "true"); v.setAttribute("webkit-playsinline", "true"); v.muted = true; v.playsInline = true; v.style.width = "100%"; v.style.objectFit = "cover"; });
 
+      // 1) Birincil: kendi kamera akışımız + kameranın tam çözünürlüğünde okuma (VitaLiveScan). Olmazsa html5-qrcode.
+      if (window.VitaLiveScan && navigator.mediaDevices?.getUserMedia && video) {
+        try {
+          vitaMedCam.stream = await vitaWithTimeout(navigator.mediaDevices.getUserMedia({ video: VITA_SCAN_VIDEO, audio: false }), 10000);
+          if (session !== vitaMedCam.session) { stopVitaMedCamera(); return; }
+          reader?.classList.add("hidden");
+          video.srcObject = vitaMedCam.stream; video.muted = true; video.setAttribute("playsinline", "true"); video.classList.remove("hidden");
+          await vitaWithTimeout(Promise.resolve(video.play()), 3000).catch(() => {});
+          if (typeof updateCameraPermissionUI === "function") updateCameraPermissionUI();
+          const ctl = await window.VitaLiveScan.start(video, onCode);
+          if (session !== vitaMedCam.session) { ctl?.stop(); return; }
+          if (ctl) {
+            vitaMedCam.zxing = ctl; vitaMedCam.loop = true;
+            if (status && !handled) status.textContent = "İlaç kutusundaki barkodu / karekodu çerçeveye hizalayın.";
+            return;
+          }
+        } catch (_) { /* akış açılamadı: html5-qrcode ile denenir */ }
+        if (vitaMedCam.stream) { try { vitaMedCam.stream.getTracks().forEach(t => t.stop()); } catch (_) {} vitaMedCam.stream = null; }
+        try { video.pause(); video.srcObject = null; } catch (_) {}
+        video.classList.add("hidden"); reader?.classList.remove("hidden");
+        if (session !== vitaMedCam.session) return;
+      }
       let Html5 = window.Html5Qrcode;
       if (typeof Html5 !== "function" && typeof loadHtml5QrCodeLibrary === "function") { try { Html5 = await loadHtml5QrCodeLibrary(); } catch (_) {} }
       if (typeof Html5 === "function" && reader && session === vitaMedCam.session) {
