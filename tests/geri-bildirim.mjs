@@ -1,88 +1,111 @@
-/* Geri bildirim "Direkt Gönder": FormSubmit.co AJAX (sahte sunucu). Başarıda yeşil onay + yerel geçmiş + form sıfırlanır;
-   hata/çevrimdışında kırmızı uyarı, form korunur, klasik e-posta yedeği sunulur. Gerçek FormSubmit'e istek gitmez. */
+/* Geri bildirim → VitaTakip veritabanı (feedback_submit) → Yönetici Paneli > Geri bildirimler. Sahte bulutla.
+   E-posta / FormSubmit / mailto YOK (2026-11-29). Gerçek kurallar: supabase/migrations/20261129140000_geri_bildirim.sql
+   (SQL davranış testi oturumda: kısa mesaj, günde 10, yetkisiz liste/silme/tablo 42501, giriş yapmadan gönderim yok; hesap silinince ad korunur + "(hesap silindi)").
+   Çalıştırma: VT_PORT=8090 node tests/geri-bildirim.mjs */
 import { boot, sleep } from './lib.mjs';
-const { b, p, errs } = await boot();
-p.setDefaultTimeout(20000); p.on('dialog', d => d.dismiss());
-await p.evaluate(() => closeProfileModal()); await sleep(1200);
-await p.evaluate(() => document.getElementById('vitaSpotlightLayer')?.classList.add('hidden'));
+import { fakeCloudPreload } from './bulut-sahte.mjs';
+
+const { b, p, errs } = await boot({ register: false, preload: fakeCloudPreload });
+await p.setViewport({ width: 390, height: 844 });
+p.setDefaultTimeout(20000); p.on('dialog', d => d.accept());
 const results = []; const log = (n, ok, d) => { results.push(ok); console.log((ok ? 'OK   ' : 'FAIL ') + n + (d ? ' -> ' + d : '')); };
-
-const NET = { mode: 'ok', reqs: [], other: [], mailto: [], delay: 300 };
+const OUT = [];
 await p.setRequestInterception(true);
-p.on('request', async r => {
-  const u = r.url();
-  if (u.startsWith('mailto:')) { NET.mailto.push(u); return r.abort('aborted'); }
-  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
-  if (u.startsWith('https://formsubmit.co/')) {
-    if (r.method() === 'OPTIONS') return r.respond({ status: 204, headers: cors });
-    NET.reqs.push({ url: u, headers: r.headers(), body: JSON.parse(r.postData() || '{}') });
-    await new Promise(res => setTimeout(res, NET.delay));
-    // Gerçek FormSubmit gibi: Referer yoksa reddeder (canlıda yaşanan hata).
-    if (!r.headers().referer) return r.respond({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ success: 'false', message: 'Make sure you open this page through a web server, FormSubmit will not work in pages browsed as HTML files.' }) });
-    if (NET.mode === 'activation') return r.respond({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ success: 'false', message: "This form needs Activation. We've sent you an email containing an 'Activate Form' link." }) });
-    if (NET.mode === 'fail') return r.respond({ status: 500, headers: cors, contentType: 'application/json', body: JSON.stringify({ success: 'false', message: 'Server error' }) });
-    if (NET.mode === 'offline') return r.abort('internetdisconnected');
-    return r.respond({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ success: 'true', message: 'The form was submitted successfully.' }) });
-  }
-  if (!/^https?:\/\/localhost[:/]/.test(u) && !u.startsWith('data:') && !u.startsWith('blob:')) NET.other.push(u);
-  r.continue();
-});
+p.on('request', r => { const u = r.url(); if (!/^https?:\/\/localhost[:/]/.test(u) && !u.startsWith('data:') && !u.startsWith('blob:')) OUT.push(u); if (u.startsWith('mailto:')) return r.abort('aborted'); r.continue(); });
+const fill = (id, v) => p.evaluate((id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, id, v);
+const close = () => p.evaluate(() => { try { closeProfileModal(); } catch (e) {} try { finishVitaSpotlightTour(true); } catch (e) {} });
+async function signup(name, id, pass) {
+  await p.evaluate(() => { openAuthModal(); VitaAuthUI.showCloud(); VitaAuthUI.setAcct('patient'); VitaAuthUI.setMode('register'); });
+  await fill('cloudInputFullName', name); await fill('cloudInputIdentifier', id); await fill('cloudInputPassword', pass); await fill('cloudInputPasswordConfirm', pass);
+  await p.evaluate(() => { cloudConsentCheckbox.checked = true; document.getElementById('cloudSubmitBtn').click(); });
+  await sleep(1500); await close(); return p.evaluate(() => activeUserId);
+}
+async function login(id, pass) {
+  await p.evaluate(() => { openAuthModal(); VitaAuthUI.showCloud(); VitaAuthUI.setMode('login'); });
+  await fill('cloudInputIdentifier', id); await fill('cloudInputPassword', pass);
+  await p.evaluate(() => document.getElementById('cloudSubmitBtn').click()); await sleep(2000); await close();
+}
+const logout = async () => { await p.evaluate(() => handleLogout()); await sleep(400); };
+const send = async (msg, type = 'Hata', area = 'VitaAI', rating = '2') => {
+  await p.evaluate(() => openVitaFeedback()); await sleep(250);
+  await p.evaluate((t, a, r) => { document.getElementById('vitaFeedbackType').value = t; document.getElementById('vitaFeedbackArea').value = a; document.getElementById('vitaFeedbackRating').value = r; }, type, area, rating);
+  await fill('vitaFeedbackMessage', msg);
+  await p.evaluate(() => document.getElementById('vitaFeedbackForm').requestSubmit()); await sleep(700);
+  return p.evaluate(() => { const s = document.getElementById('vitaFeedbackDeliveryStatus'); return { text: s.innerText.replace(/\s+/g, ' ').trim(), ok: s.classList.contains('vita-fb-ok'), msg: document.getElementById('vitaFeedbackMessage').value, retry: /Tekrar dene/.test(s.innerText), mail: /E-posta/i.test(s.innerText) }; });
+};
 
-await p.evaluate(() => openVitaFeedback()); await sleep(400);
-const ui = await p.evaluate(() => ({ text: document.getElementById('feedbackModal').innerText, btn: document.getElementById('btnSubmitVitaFeedback').innerText.trim(), line: document.getElementById('vitaFeedbackSenderLine').innerText }));
-log('Pencerede e-posta adresi görünmüyor', !/gmail|@/.test(ui.text), (ui.text.match(/\S*@\S*/) || [''])[0]);
-log('Gönder düğmesinin adı "Direkt Gönder"', ui.btn === 'Direkt Gönder', ui.btn);
+const admin = await signup('Yonetici Kisi', 'yonetici1', 'yonetim1'); await logout();
+await p.evaluate(a => { window.__admins = [a]; }, admin);
+await signup('Pelin Hasta', 'pelin', 'hasta11');
 
-/* 1) Başarılı gönderim */
-await p.evaluate(() => { document.getElementById('vitaFeedbackType').value = 'Hata'; document.getElementById('vitaFeedbackArea').value = 'VitaAI'; document.getElementById('vitaFeedbackRating').value = '4'; });
-await p.type('#vitaFeedbackMessage', 'Test mesajı: her şey çalışıyor mu?');
-await p.evaluate(() => document.getElementById('vitaFeedbackForm').requestSubmit());
-await sleep(80);
-const busy = await p.evaluate(() => { const b = document.getElementById('btnSubmitVitaFeedback'); return { disabled: b.disabled, text: b.innerText.trim(), spin: !!b.querySelector('.fa-spin') }; });
-log('Gönderim sürerken düğme pasif, "Gönderiliyor..." ve yüklenme simgesi', busy.disabled && busy.text === 'Gönderiliyor...' && busy.spin, JSON.stringify(busy));
-await sleep(700);
-const req = NET.reqs[0] || {};
-log('İstek FormSubmit AJAX adresine POST + JSON başlıklarıyla gider', req.url === 'https://formsubmit.co/ajax/sxgsawet@gmail.com' && /application\/json/.test(req.headers?.['content-type'] || '') && /application\/json/.test(req.headers?.accept || ''), req.url);
-log('İstekte yalnızca site adresi Referer olarak gider (FormSubmit bunu ister; sayfa yolu gönderilmez)', req.headers?.referer === 'http://localhost:' + (process.env.VT_PORT || 8080) + '/', req.headers?.referer);
-const body = req.body || {};
-log('Gövdede Türkçe anahtarlarla tüm alanlar ve konu var', body['Gönderen'] === 'Test Kullanici' && body['Kullanım kolaylığı puanı'] === '4 / 5' && body['Bildirim türü'] === 'Hata' && body['İlgili bölüm'] === 'VitaAI' && /çalışıyor/.test(body['Açıklama']) && body._subject === '[VitaTakip] Yeni Geri Bildirim', JSON.stringify(body));
-const ok = await p.evaluate(() => { const s = document.getElementById('vitaFeedbackDeliveryStatus'); return { status: s.innerText.trim(), cls: s.className, visible: !s.classList.contains('hidden'), msg: document.getElementById('vitaFeedbackMessage').value, entries: getVitaFeedbackEntries().map(e => ({ m: e.message, d: e.delivered })), hist: document.getElementById('vitaFeedbackHistoryList').innerText, btn: document.getElementById('btnSubmitVitaFeedback').disabled }; });
-log('Başarıda yeşil onay: "Geri bildiriminiz doğrudan geliştiriciye iletildi. Teşekkürler!"', ok.visible && /vita-fb-ok/.test(ok.cls) && ok.status === 'Geri bildiriminiz doğrudan geliştiriciye iletildi. Teşekkürler!', ok.status);
-log('Başarıda yerel geçmişe kaydedilir ve form sıfırlanır; düğme yeniden etkin', ok.entries.length === 1 && ok.entries[0].d === 'direct' && /çalışıyor/.test(ok.entries[0].m) && ok.msg === '' && !ok.btn && /Geliştiriciye iletildi/.test(ok.hist), JSON.stringify(ok.entries));
-log('Harici e-posta uygulaması açılmaz', NET.mailto.length === 0);
+/* 1) Pencere: e-posta adresi yok; "VitaTakip ekibine iletilir" */
+await p.evaluate(() => openVitaFeedback()); await sleep(300);
+const ui = await p.evaluate(() => ({ text: document.getElementById('feedbackModal').innerText, btn: document.getElementById('btnSubmitVitaFeedback').innerText.trim() }));
+log('Pencerede e-posta adresi yok; bilgi "VitaTakip ekibine iletilir"', !/gmail|@\w|e-posta uygulama/i.test(ui.text) && /VitaTakip ekibine iletilir/.test(ui.text), (ui.text.match(/\S*@\S*/) || [''])[0]);
+log('Gönder düğmesi "Direkt Gönder"', ui.btn === 'Direkt Gönder', ui.btn);
+await p.evaluate(() => closeVitaFeedback());
 
-/* 2) Sunucu hatası: kırmızı uyarı, form korunur, e-posta yedeği */
-NET.mode = 'fail';
-await p.type('#vitaFeedbackMessage', 'İkinci mesaj: sunucu hatası denemesi');
-await p.evaluate(() => document.getElementById('vitaFeedbackForm').requestSubmit()); await sleep(900);
-const fail = await p.evaluate(() => { const s = document.getElementById('vitaFeedbackDeliveryStatus'); return { status: s.innerText.replace(/\s+/g, ' ').trim(), cls: s.className, msg: document.getElementById('vitaFeedbackMessage').value, n: getVitaFeedbackEntries().length, buttons: Array.from(s.querySelectorAll('button')).map(x => x.innerText.trim()) }; });
-log('Sunucu hatasında kırmızı uyarı, yazılanlar silinmez, kayıt "iletildi" sayılmaz', /vita-fb-error/.test(fail.cls) && /gönderilemedi/.test(fail.status) && /İkinci mesaj/.test(fail.msg) && fail.n === 1, fail.status);
-log('Hata durumunda "Tekrar dene" ve "E-posta uygulamasıyla gönder" seçenekleri', fail.buttons.includes('Tekrar dene') && fail.buttons.includes('E-posta uygulamasıyla gönder'), JSON.stringify(fail.buttons));
+/* 2) Başarılı gönderim → veritabanına (gönderen profilden), form sıfırlanır, geçmişe eklenir; dış istek / e-posta yok */
+const r1 = await send('Ana sayfada düğme çalışmıyor.\nİkinci satır.');
+const db1 = await p.evaluate(() => JSON.parse(localStorage.getItem('__fakeFeedback') || '[]'));
+log('Gönderim veritabanına gider; yeşil onay "VitaTakip ekibine iletildi", form temizlenir', r1.ok && /ekibine iletildi/.test(r1.text) && r1.msg === '' && db1.length === 1, r1.text);
+log('Kayıt: tür / bölüm / puan / mesaj (satır sonu korunur); gönderen adı profilden', db1[0] && db1[0].kind === 'Hata' && db1[0].area === 'VitaAI' && db1[0].rating === 2 && db1[0].message === 'Ana sayfada düğme çalışmıyor.\nİkinci satır.' && /Pelin Hasta \(@pelin\)/.test(db1[0].sender_label), JSON.stringify(db1[0]).slice(0, 220));
+const hist = await p.evaluate(() => getVitaFeedbackEntries().map(e => e.delivered));
+log('Bu cihazdaki geçmişe de eklenir', hist[0] === 'direct', JSON.stringify(hist));
+log('Dışarıya (FormSubmit / e-posta) hiçbir istek gitmez', !OUT.some(u => /formsubmit|mailto/i.test(u)), OUT.filter(u => /formsubmit|mailto/i.test(u)).join(' '));
 
-/* 2b) Form henüz etkinleştirilmemiş: ne yapılacağını söyleyen uyarı */
-NET.mode = 'activation';
-await p.evaluate(() => document.getElementById('vitaFeedbackForm').requestSubmit()); await sleep(900);
-const act = await p.evaluate(() => document.getElementById('vitaFeedbackDeliveryStatus').innerText);
-log('Etkinleştirilmemiş formda "Activate Form" bağlantısı anlatılır', /etkinleştirilmemiş/.test(act) && /Activate Form/.test(act) && !/@/.test(act), act.slice(0, 120));
+/* 3) Çevrimdışı: kırmızı uyarı, yazılan korunur, "Tekrar dene"; e-posta seçeneği yok */
+await p.setOfflineMode(true);
+const r2 = await send('Çevrimdışı deneme mesajı');
+await p.setOfflineMode(false);
+log('Çevrimdışı: gönderilemedi uyarısı, metin korunur, "Tekrar dene" var, e-posta seçeneği yok', !r2.ok && /İnternet bağlantısı yok/.test(r2.text) && r2.msg === 'Çevrimdışı deneme mesajı' && r2.retry && !r2.mail, r2.text);
+await p.evaluate(() => closeVitaFeedback());
 
-/* 3) İnternet yok: kırmızı uyarı */
-NET.mode = 'offline';
-await p.evaluate(() => document.getElementById('vitaFeedbackForm').requestSubmit()); await sleep(900);
-const off = await p.evaluate(() => ({ status: document.getElementById('vitaFeedbackDeliveryStatus').innerText, msg: document.getElementById('vitaFeedbackMessage').value, btn: document.getElementById('btnSubmitVitaFeedback').innerText.trim() }));
-log('Bağlantı kesintisinde kırmızı uyarı; düğme eski hâline döner', /gönderilemedi/.test(off.status) && /İkinci mesaj/.test(off.msg) && off.btn === 'Direkt Gönder', off.status.slice(0, 90));
+/* 4) Günde en fazla 10 */
+await p.evaluate(async () => { const c = await VitaCloud.getClient(); for (let i = 2; i <= 10; i++) await c.rpc('feedback_submit', { p_kind: 'Öneri', p_area: 'Genel', p_rating: 5, p_message: 'Doldurma mesajı ' + i, p_app_version: '9.6.0' }); });
+const r3 = await send('On birinci geri bildirim');
+log('Günlük sınır (10): 11. gönderim "günde en fazla 10" der, "Tekrar dene" sunulmaz', !r3.ok && /günde en fazla 10/.test(r3.text) && !r3.retry, r3.text);
+await p.evaluate(() => closeVitaFeedback());
 
-/* 4) Yedek: klasik e-posta */
-await p.evaluate(() => Array.from(document.querySelectorAll('#vitaFeedbackDeliveryStatus button')).find(b => /E-posta/.test(b.innerText)).click()); await sleep(500);
-const mail = await p.evaluate(() => ({ list: getVitaFeedbackEntries().map(e => e.delivered), toast: document.body.innerText.includes('E-posta uygulaması açıldı'), src: String(sendVitaFeedbackViaEmailClient) }));
-// Başsız tarayıcı mailto: gezintisini istek olarak göstermez; e-posta uygulamasının açıldığı bildirim ve kodla doğrulanır.
-log('Yedek e-posta seçeneği e-posta uygulamasını açar ve kaydı geçmişe ekler', mail.toast && /mailto:\$\{VITA_DEVELOPER_FEEDBACK_EMAIL\}/.test(mail.src) && mail.list[0] === 'mailto', JSON.stringify(mail.list));
+/* 5) Çıkış yapılmışsa: giriş istenir */
+await logout();
+await p.evaluate(() => { try { closeAuthModal(); } catch (e) {} });
+const r4 = await p.evaluate(async () => { await sendVitaFeedbackDirect({ type: 'Öneri', area: 'Genel', rating: 5, message: 'Girişsiz deneme mesajı', appVersion: '9.6.0', createdAt: new Date().toISOString() }); return document.getElementById('vitaFeedbackDeliveryStatus').innerText; });
+log('Giriş yapılmamışsa "hesabınızla giriş yapın" denir (gönderilmez)', /giriş yapın/.test(r4), r4.trim());
 
-/* 5) Çift gönderim engeli */
-NET.mode = 'ok'; NET.delay = 800; NET.reqs.length = 0;
-await p.evaluate(() => { document.getElementById('vitaFeedbackMessage').value = 'Üçüncü mesaj: çift tıklama'; const f = document.getElementById('vitaFeedbackForm'); f.requestSubmit(); f.requestSubmit(); }); await sleep(1300);
-log('Gönderim sürerken ikinci tıklama yeni istek oluşturmaz', NET.reqs.length === 1, String(NET.reqs.length));
+/* 6) Yönetici: rozet, Özet'te yapılacak, liste (metin olarak), durum, filtre, iki dokunuşla silme + işlem kaydı */
+await p.evaluate(() => { const f = JSON.parse(localStorage.getItem('__fakeFeedback')); f[0].message = '<img src=x onerror="window.__xss=1"> kötü niyetli'; localStorage.setItem('__fakeFeedback', JSON.stringify(f)); });
+await login('yonetici1', 'yonetim1');
+await p.evaluate(() => navigateToView('view-admin')); await sleep(1200);
+await p.evaluate(() => VitaNotify.tick()); await sleep(500);
+const a1 = await p.evaluate(() => ({ badge: document.getElementById('vadTabBadgeFeedback').textContent, todo: document.getElementById('vadTodo').textContent, nav: (document.querySelector('#drawer-nav-view-admin .vt-nav-badge') || {}).textContent || '' }));
+log('Yönetici: "Geri bildirimler" sekmesinde 10 rozeti, Özet\'te "10 yeni geri bildirim", menü rozeti', a1.badge === '10' && /10 yeni geri bildirim/.test(a1.todo) && a1.nav === '9+', JSON.stringify(a1)); // menü rozeti 9'dan sonra "9+"
+await p.evaluate(() => VitaAdmin.setTab('feedback')); await sleep(300);
+const a2 = await p.evaluate(() => ({ n: document.querySelectorAll('#vadFeedbackList .vad-fb').length, first: document.querySelector('#vadFeedbackList .vad-fb').innerText.replace(/\s+/g, ' '), xss: window.__xss || 0, imgs: document.querySelectorAll('#vadFeedbackList img').length }));
+log('Liste: gönderen, tür · bölüm, mesaj, puan görünür', a2.n === 10 && /Pelin Hasta \(@pelin\)/.test(a2.first) && /hasta/.test(a2.first), a2.first.slice(0, 180));
+log('Kullanıcıdan gelen metin HTML olarak çalıştırılmaz (yalnız metin)', a2.xss === 0 && a2.imgs === 0 && (await p.evaluate(() => [...document.querySelectorAll('.vad-fb-msg')].some(x => x.textContent.includes('<img')))));
+const idOf = await p.evaluate(() => document.querySelector('#vadFeedbackList [data-admin-fb$="|read"]').getAttribute('data-admin-fb').split('|')[0]);
+await p.evaluate(id => document.querySelector(`[data-admin-fb="${id}|read"]`).click(), idOf); await sleep(500);
+const a3 = await p.evaluate(id => ({ st: JSON.parse(localStorage.getItem('__fakeFeedback')).find(f => f.id === id).status, badge: document.getElementById('vadTabBadgeFeedback').textContent }), idOf);
+log('"Okundu": durum kaydedilir, yeni sayısı düşer', a3.st === 'read' && a3.badge === '9', JSON.stringify(a3));
+await p.evaluate(id => document.querySelector(`[data-admin-fb="${id}|done"]`).click(), idOf); await sleep(500);
+const a4 = await p.evaluate(id => ({ open: !!document.querySelector(`[data-admin-fb^="${id}|"]`) }), idOf);
+await p.evaluate(() => document.querySelector('[data-admin-fbfilter="done"]').click()); await sleep(200);
+const a5 = await p.evaluate(id => ({ inDone: !!document.querySelector(`[data-admin-fb="${id}|read"]`), n: document.querySelectorAll('#vadFeedbackList .vad-fb').length }), idOf);
+log('"Çözüldü": Açık listeden çıkar, "Çözüldü" filtresinde görünür ("Yeniden aç" ile)', !a4.open && a5.inDone && a5.n === 1, JSON.stringify({ a4, a5 }));
+await p.evaluate(id => document.querySelector(`[data-admin-fb="${id}|delete"]`).click(), idOf); await sleep(200);
+const armed = await p.evaluate(id => document.querySelector(`[data-admin-fb="${id}|delete"]`).textContent, idOf);
+await p.evaluate(id => document.querySelector(`[data-admin-fb="${id}|delete"]`).click(), idOf); await sleep(900);
+const a6 = await p.evaluate(id => ({ left: JSON.parse(localStorage.getItem('__fakeFeedback')).some(f => f.id === id), audit: (window.__audit || []).some(a => a.action === 'feedback_delete'), msg: document.getElementById('vadFeedbackMsg').textContent }), idOf);
+log('Silme iki dokunuşla onaylanır; kayıt silinir, işlem kaydına yazılır', armed === 'Silmeyi onayla' && !a6.left && a6.audit && /işlem kaydına/.test(a6.msg), JSON.stringify({ armed, ...a6 }));
+await p.evaluate(() => VitaAdmin.setTab('audit')); await sleep(200);
+log('İşlem kaydında "geri bildirimi sildi"', /geri bildirimi sildi/.test(await p.evaluate(() => document.getElementById('vadTab-audit').textContent)));
 
-log('FormSubmit dışında hiçbir dış sunucuya istek gitmedi', NET.other.length === 0, NET.other.join(', '));
-log('Hata yok', errs.length === 0, errs.join('|'));
-console.log('ÖZET', results.filter(Boolean).length + '/' + results.length);
-await b.close(); process.exit(0);
+/* 7) Yönetici olmayan liste / durum / silme çağıramaz */
+await logout(); await login('pelin', 'hasta11');
+const deny = await p.evaluate(async () => { const c = await VitaCloud.getClient(); return [(await c.rpc('admin_feedback_list', {})).error?.code, (await c.rpc('admin_feedback_delete', { p_id: 'x' })).error?.code].join(','); });
+log('Yönetici olmayan: liste ve silme reddedilir (42501)', deny === '42501,42501', deny);
+
+log('Sayfa hatası yok', errs.length === 0, errs.slice(0, 3).join(' | '));
+console.log(`ÖZET ${results.filter(Boolean).length}/${results.length}`);
+await b.close();

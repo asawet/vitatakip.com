@@ -560,3 +560,9 @@ html[data-theme="dark"] .vad-tag[data-tone="no"] { background: rgba(244,63,94,.1
 
 /* Doktor paneli: hastadan okunmamış yanıt rozeti (js/bildirim-merkezi.js) */
 .vdp-unread { margin-left: auto; margin-right: 6px; padding: 2px 8px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 11px; font-weight: 800; white-space: nowrap; }
+
+/* Yönetici > Geri bildirimler (js/yonetici.js renderFeedback) */
+.vad-fb.is-new { border-left: 4px solid #f59e0b; }
+.vad-fb-msg { margin: 8px 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.55; color: #1e293b; }
+html[data-theme="dark"] .vad-fb-msg { color: #e2e8f0; }
+.vad-btn.is-on { background: #0f766e; color: #fff; border-color: #0f766e; }

@@ -1971,43 +1971,21 @@ window.VitaAIChat = VitaAIChat;
         const dateLabel = item.createdAt ? new Date(item.createdAt).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" }) : "Tarih belirtilmemiş";
         const stars = "★".repeat(Math.max(1, Math.min(5, Number(item.rating) || 3)));
         return `<article class="rounded-xl border border-slate-200 bg-white p-3 vita-feedback-enter">
-          <div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-black text-navy-900">${escapeHtmlText(item.type || "Geri bildirim")} · ${escapeHtmlText(item.area || "Genel")}</p><p class="mt-0.5 text-[10px] text-slate-400">${escapeHtmlText(dateLabel)} · <span class="${item.delivered === "direct" ? "text-emerald-700" : "text-slate-500"} font-bold">${item.delivered === "direct" ? "Geliştiriciye iletildi" : item.delivered === "mailto" ? "E-posta uygulamasıyla" : "Cihazda kayıtlı"}</span></p></div><button type="button" onclick="deleteVitaFeedback(${safeJsStringAttribute(item.id)})" class="min-h-8 min-w-8 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700" aria-label="Bu geri bildirimi sil"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button></div>
+          <div class="flex items-start justify-between gap-2"><div><p class="text-[11px] font-black text-navy-900">${escapeHtmlText(item.type || "Geri bildirim")} · ${escapeHtmlText(item.area || "Genel")}</p><p class="mt-0.5 text-[10px] text-slate-400">${escapeHtmlText(dateLabel)} · <span class="${item.delivered === "direct" ? "text-emerald-700" : "text-slate-500"} font-bold">${item.delivered === "direct" ? "Ekibe iletildi" : item.delivered === "mailto" ? "E-posta uygulamasıyla" : "Cihazda kayıtlı"}</span></p></div><button type="button" onclick="deleteVitaFeedback(${safeJsStringAttribute(item.id)})" class="min-h-8 min-w-8 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-700" aria-label="Bu geri bildirimi sil"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button></div>
           <p class="mt-2 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-700">${escapeHtmlText(item.message || "")}</p><p class="mt-2 text-[10px] font-bold text-amber-600" aria-label="Kolaylık puanı ${Number(item.rating) || 3} / 5">${stars} <span class="text-slate-400">${Math.max(1, Math.min(5, Number(item.rating) || 3))}/5</span></p>
         </article>`;
       }).join("");
     }
 
-    /* Geri bildirim alıcısı: arayüzde hiçbir yerde gösterilmez (yalnızca gönderim hedefi). */
-    const VITA_DEVELOPER_FEEDBACK_EMAIL = "sxgsawet@gmail.com";
-    // Direkt gönderim: FormSubmit.co AJAX uç noktası (ilk gönderimde adrese gelen e-postayla bir kez etkinleştirilir).
-    const VITA_FEEDBACK_ENDPOINT = `https://formsubmit.co/ajax/${VITA_DEVELOPER_FEEDBACK_EMAIL}`;
+    /* Geri bildirim: VitaTakip veritabanına (public.feedback, feedback_submit) gider; Yönetici Paneli > Geri bildirimler'de
+       okunur. E-postaya / üçüncü taraf servise gönderilmez (eski FormSubmit + e-posta yolu 2026-11-29'da kaldırıldı).
+       Gönderen adı sunucuda profilden alınır; yalnız formdaki alanlar gider, sağlık verisi eklenmez. Giriş gerekir. */
     const VITA_FEEDBACK_APP_VERSION = "9.6.0";
-    const VITA_FEEDBACK_MAX_ATTEMPTS = 8;
 
     function getVitaFeedbackSenderName() {
       return String(state.user?.name || "").trim() || "VitaTakip Kullanıcısı";
     }
 
-    function buildVitaFeedbackEmailPayload(entry) {
-      const subject = `[VitaTakip] ${entry.type || "Öneri"} - ${entry.area || "Genel"} (${entry.rating || 5}/5) · ${entry.sender || "Kullanıcı"}`;
-      const body = [
-        `VitaTakip Kullanıcı Geri Bildirimi`,
-        `--------------------------------------------------`,
-        `Gönderen: ${entry.sender || "VitaTakip Kullanıcısı"}`,
-        `Bildirim Türü: ${entry.type || "Diğer"}`,
-        `İlgili Bölüm: ${entry.area || "Genel"}`,
-        `Kullanım Kolaylığı Puanı: ${entry.rating || 5} / 5`,
-        `Tarih: ${new Date(entry.createdAt || Date.now()).toLocaleString("tr-TR")}`,
-        `Uygulama Sürümü: ${entry.appVersion || VITA_FEEDBACK_APP_VERSION}`,
-        ``,
-        `Açıklama / Mesaj:`,
-        `${entry.message || ""}`
-      ].join("\n");
-      return { subject, body };
-    }
-
-    /* Geri bildirim hiçbir sunucuya otomatik gönderilmez: cihazda kaydedilir ve kullanıcının
-       kendi e-posta uygulaması hazır mesajla açılır; gönderim kararı tamamen kullanıcıdadır. */
     function submitVitaFeedback(event) {
       event.preventDefault();
       const messageInput = document.getElementById("vitaFeedbackMessage");
@@ -2033,9 +2011,6 @@ window.VitaAIChat = VitaAIChat;
       return sendVitaFeedbackDirect(entry);
     }
 
-    /* DİREKT GÖNDER: FormSubmit.co AJAX ile arka planda geliştiricinin e-postasına iletilir
-       (harici e-posta uygulaması açılmaz, sayfa yenilenmez). Yalnızca formdaki alanlar gönderilir;
-       sağlık verisi eklenmez. Başarısız olursa form korunur ve klasik e-posta seçeneği sunulur. */
     let vitaFeedbackSending = false;
     async function sendVitaFeedbackDirect(entry) {
       if (vitaFeedbackSending) return false;
@@ -2049,38 +2024,21 @@ window.VitaAIChat = VitaAIChat;
         button.innerHTML = '<i aria-hidden="true" class="fa-solid fa-circle-notch fa-spin"></i> Gönderiliyor...';
       }
       if (statusBox) statusBox.classList.add("hidden");
-      const payload = {
-        "Gönderen": entry.sender,
-        "Kullanım kolaylığı puanı": `${entry.rating} / 5`,
-        "Bildirim türü": entry.type,
-        "İlgili bölüm": entry.area,
-        "Açıklama": entry.message,
-        "Uygulama sürümü": entry.appVersion,
-        "Gönderim zamanı": new Date(entry.createdAt).toLocaleString("tr-TR"),
-        _subject: "[VitaTakip] Yeni Geri Bildirim",
-        _template: "table",
-        _captcha: "false"
-      };
       let result = { ok: false, reason: "network" };
       try {
-        const controller = typeof AbortController === "function" ? new AbortController() : null;
-        const timer = controller ? setTimeout(() => controller.abort(), 15000) : null;
-        const response = await fetch(VITA_FEEDBACK_ENDPOINT, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify(payload),
-          signal: controller ? controller.signal : undefined,
-          credentials: "omit",
-          // FormSubmit, gönderimi hangi siteden geldiğine göre (Referer) tanır; yoksa "web server" hatası verip reddeder.
-          // Yalnızca site adresi (https://vitatakip.com.tr/) gönderilir, sayfa yolu gönderilmez.
-          referrerPolicy: "origin"
-        });
-        if (timer) clearTimeout(timer);
-        const data = await response.json().catch(() => ({}));
-        const success = response.ok && String(data.success) !== "false";
-        result = success
-          ? { ok: true }
-          : { ok: false, reason: /activat/i.test(String(data.message || "")) ? "activation" : "server", message: String(data.message || `HTTP ${response.status}`) };
+        const cloud = window.VitaCloud && typeof activeUserId !== "undefined" && window.VitaCloud.isCloudUserId(activeUserId);
+        if (!cloud) result = { ok: false, reason: "login" };
+        else if (typeof navigator !== "undefined" && navigator.onLine === false) result = { ok: false, reason: "offline" };
+        else {
+          const c = await window.VitaCloud.getClient();
+          const r = await Promise.race([
+            c.rpc("feedback_submit", { p_kind: entry.type, p_area: entry.area, p_rating: entry.rating, p_message: entry.message, p_app_version: entry.appVersion }),
+            new Promise(resolve => setTimeout(() => resolve({ error: { message: "timeout" } }), 15000))
+          ]);
+          if (r && r.error) result = { ok: false, reason: "server" };
+          else if (r && r.data && r.data.ok) result = { ok: true };
+          else result = { ok: false, reason: (r && r.data && r.data.reason) || "server" };
+        }
       } catch (error) {
         result = { ok: false, reason: typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "network" };
       } finally {
@@ -2099,7 +2057,7 @@ window.VitaAIChat = VitaAIChat;
         if (count) count.textContent = "0/800";
         if (statusBox) {
           statusBox.className = "vita-fb-status vita-fb-ok rounded-xl p-3 text-xs font-bold border";
-          statusBox.innerHTML = `<i class="fa-solid fa-circle-check mr-1.5" aria-hidden="true"></i>Geri bildiriminiz doğrudan geliştiriciye iletildi. Teşekkürler!`;
+          statusBox.innerHTML = `<i class="fa-solid fa-circle-check mr-1.5" aria-hidden="true"></i>Geri bildiriminiz VitaTakip ekibine iletildi. Teşekkürler!`;
           statusBox.classList.remove("hidden");
         }
         renderVitaFeedbackHistory();
@@ -2107,75 +2065,24 @@ window.VitaAIChat = VitaAIChat;
         return true;
       }
 
-      // Hata: form korunur; kırmızı uyarı + yedek olarak klasik e-posta.
+      // Hata: form korunur; kırmızı uyarı + "Tekrar dene"
       const reasons = {
+        login: "Geri bildirim göndermek için hesabınızla giriş yapın.",
         offline: "İnternet bağlantısı yok gibi görünüyor; geri bildirim gönderilemedi.",
         network: "Sunucuya ulaşılamadı; geri bildirim gönderilemedi.",
-        server: "Gönderim servisi şu an yanıt vermedi; geri bildirim gönderilemedi.",
-        activation: "Gönderim servisi henüz etkinleştirilmemiş (geliştiricinin e-postasına gelen \"Activate Form\" bağlantısıyla bir kez etkinleştirilir); geri bildirim iletilemedi."
+        server: "Sunucu şu an yanıt vermedi; geri bildirim gönderilemedi.",
+        rate_limit: "Bugün çok sayıda geri bildirim gönderdiniz (günde en fazla 10). Yarın tekrar deneyebilirsiniz.",
+        too_short: "Lütfen en az 8 karakterlik bir açıklama yazın."
       };
       if (statusBox) {
         statusBox.className = "vita-fb-status vita-fb-error rounded-xl p-3 text-xs font-bold border";
         statusBox.innerHTML = `<div><i class="fa-solid fa-triangle-exclamation mr-1.5" aria-hidden="true"></i>${escapeHtmlText(reasons[result.reason] || reasons.network)} Yazdıklarınız silinmedi.</div>`
-          + `<div class="vita-fb-actions"><button type="button" onclick="document.getElementById('vitaFeedbackForm').requestSubmit()"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Tekrar dene</button>`
-          + `<button type="button" onclick="sendVitaFeedbackViaEmailClientAndSave()"><i class="fa-solid fa-envelope" aria-hidden="true"></i> E-posta uygulamasıyla gönder</button></div>`;
+          + (result.reason === "rate_limit" || result.reason === "login" ? "" : `<div class="vita-fb-actions"><button type="button" onclick="document.getElementById('vitaFeedbackForm').requestSubmit()"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Tekrar dene</button></div>`);
         statusBox.classList.remove("hidden");
       }
       return false;
     }
     window.sendVitaFeedbackDirect = sendVitaFeedbackDirect;
-
-    /* Yedek yol: klasik e-posta uygulaması (mailto). Kayıt bu tarayıcıya da eklenir. */
-    function sendVitaFeedbackViaEmailClientAndSave() {
-      const message = String(document.getElementById("vitaFeedbackMessage")?.value || "").trim();
-      if (message.length >= 8) {
-        const entries = getVitaFeedbackEntries();
-        entries.unshift({
-          id: `fb_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-          type: document.getElementById("vitaFeedbackType")?.value || "Diğer",
-          area: document.getElementById("vitaFeedbackArea")?.value || "Genel",
-          rating: Math.max(1, Math.min(5, Number(document.getElementById("vitaFeedbackRating")?.value) || 3)),
-          sender: getVitaFeedbackSenderName(), message: message.slice(0, 800), appVersion: VITA_FEEDBACK_APP_VERSION,
-          createdAt: new Date().toISOString(), delivered: "mailto"
-        });
-        storeVitaFeedbackEntries(entries.slice(0, 100));
-        renderVitaFeedbackHistory();
-      }
-      sendVitaFeedbackViaEmailClient();
-    }
-    window.sendVitaFeedbackViaEmailClientAndSave = sendVitaFeedbackViaEmailClientAndSave;
-
-    function sendVitaFeedbackViaEmailClient() {
-      const messageInput = document.getElementById("vitaFeedbackMessage");
-      const senderInput = document.getElementById("vitaFeedbackSenderName");
-      const rawMsg = String(messageInput?.value || "").trim();
-      const entries = getVitaFeedbackEntries();
-      const latestEntry = rawMsg.length >= 3
-        ? {
-            type: document.getElementById("vitaFeedbackType")?.value || "Öneri / Geri Bildirim",
-            area: document.getElementById("vitaFeedbackArea")?.value || "Genel",
-            rating: Math.max(1, Math.min(5, Number(document.getElementById("vitaFeedbackRating")?.value) || 5)),
-            sender: getVitaFeedbackSenderName(),
-            message: rawMsg,
-            createdAt: new Date().toISOString()
-          }
-        : (entries[0] || {
-            type: "Genel Geri Bildirim",
-            area: "Uygulama Geneli",
-            rating: 5,
-            sender: getVitaFeedbackSenderName(),
-            message: "Merhaba, VitaTakip uygulaması hakkındaki görüş ve önerilerim:",
-            createdAt: new Date().toISOString()
-          });
-
-      const { subject, body } = buildVitaFeedbackEmailPayload(latestEntry);
-
-      const mailtoUrl = `mailto:${VITA_DEVELOPER_FEEDBACK_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-      window.location.href = mailtoUrl;
-      showToast("E-posta uygulaması açıldı", "Mesajınız hazır; göndermek için e-posta uygulamanızda onaylayın.", "info");
-    }
-
-    window.sendVitaFeedbackViaEmailClient = sendVitaFeedbackViaEmailClient;
 
     function deleteVitaFeedback(id) {
       const entries = getVitaFeedbackEntries();

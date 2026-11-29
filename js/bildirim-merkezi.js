@@ -124,9 +124,12 @@
     var r = await c.rpc("admin_stats");
     if (uid() !== u || !r || r.error || !r.data) return;
     var n = Number(r.data.doctors_pending) || 0, k = "vita_notify_adminpending_" + u, prev = getJ(k, null);
-    navBadge($("drawer-nav-view-admin"), n);
+    var fb = Number(r.data.feedback_new) || 0, kf = "vita_notify_adminfeedback_" + u, prevF = getJ(kf, null);
+    navBadge($("drawer-nav-view-admin"), n + fb);
     if (n > 0 && (prev === null || n > prev)) notify(n === 1 ? "1 doktor onay bekliyor" : n + " doktor onay bekliyor", "Kimliğini doğrulayıp Yönetici > Doktorlar'dan onaylayın.", "vita-admin-doctors", "view-admin");
     if (prev !== n) setJ(k, n);
+    if (fb > 0 && (prevF === null || fb > prevF)) notify(fb === 1 ? "1 yeni geri bildirim" : fb + " yeni geri bildirim", "Yönetici > Geri bildirimler'den okuyabilirsiniz.", "vita-admin-feedback", "view-admin");
+    if (prevF !== fb) setJ(kf, fb);
     var v = $("view-admin");
     if (v && !v.classList.contains("hidden") && window.VitaAdmin && typeof VitaAdmin.refresh === "function") VitaAdmin.refresh(true); // ekran açıkken kendiliğinden yenilenir
   }

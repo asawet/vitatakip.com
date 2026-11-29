@@ -164,8 +164,27 @@ export const fakeCloudPreload = () => {
         return { data: true, error: null };
       }
       // Yönetici paneli (SECURITY DEFINER + yönetici denetimi taklidi): __admins = yönetici kimlikleri; işlem kaydı __audit
+      // Geri bildirim (sunucu: supabase/migrations/20261129140000_geri_bildirim.sql): giriş gerekir, günde 10, gönderen profilden
+      const fbs = () => J('__fakeFeedback', []); const saveFbs = f => localStorage.setItem('__fakeFeedback', JSON.stringify(f));
+      if (name === 'feedback_submit') {
+        if (!u) return { data: null, error: { code: '42501', message: 'unauthorized' } };
+        const a = args || {}; const msg = String(a.p_message || '').trim();
+        if (msg.length < 8) return { data: { ok: false, reason: 'too_short' }, error: null };
+        if (fbs().filter(f => f.user_id === uid && Date.now() - Date.parse(f.created_at) < 864e5).length >= 10) return { data: { ok: false, reason: 'rate_limit' }, error: null };
+        const all = fbs(); all.unshift({ id: crypto.randomUUID(), user_id: uid, sender_label: (u.meta.full_name || 'Kullanıcı') + (u.meta.username ? ' (@' + u.meta.username + ')' : ''), account_type: u.meta.account_type === 'doctor' ? 'doctor' : 'patient',
+          kind: a.p_kind || 'Diğer', area: a.p_area || 'Genel', rating: a.p_rating || null, message: msg.slice(0, 800), app_version: a.p_app_version || '', status: 'new', created_at: new Date().toISOString() });
+        saveFbs(all); return { data: { ok: true }, error: null };
+      }
       if (name.startsWith('admin_')) {
         if (!(window.__admins || []).includes(uid)) return { data: null, error: { code: '42501', message: 'Bu işlem yalnız yöneticiler içindir.' } };
+        if (name === 'admin_feedback_list') { const st = (args || {}).p_status; return { data: fbs().filter(f => !st || f.status === st).map(({ user_id, ...f }) => f).sort((a, b) => Number(b.status === 'new') - Number(a.status === 'new') || b.created_at.localeCompare(a.created_at)), error: null }; }
+        if (name === 'admin_feedback_set_status') { const a = args || {}; const all = fbs(); const f = all.find(x => x.id === a.p_id); if (!f || !['new', 'read', 'done'].includes(a.p_status)) return { data: false, error: null }; f.status = a.p_status; saveFbs(all); return { data: true, error: null }; }
+        if (name === 'admin_feedback_delete') {
+          const a = args || {}; const f = fbs().find(x => x.id === a.p_id); if (!f) return { data: false, error: null };
+          saveFbs(fbs().filter(x => x.id !== a.p_id));
+          (window.__audit = window.__audit || []).unshift({ at: new Date().toISOString(), admin_label: u ? u.meta.full_name : '', action: 'feedback_delete', target_label: f.kind + ' · ' + f.area + ' · ' + f.sender_label });
+          return { data: true, error: null };
+        }
         const docs = Object.values(users).filter(x => x.meta.account_type === 'doctor');
         if (name === 'admin_list_doctors') return { data: docs.map(x => ({ id: x.id, full_name: x.meta.full_name || '', doctor_code: x.doctorCode || null, doctor_verified: doctorVerified(x.id),
           created_at: x.createdAt || new Date().toISOString(), login: /@hesap\.vitatakip\.com\.tr$/.test(x.email) ? '@' + (x.meta.username || '') : x.email,
@@ -200,7 +219,7 @@ export const fakeCloudPreload = () => {
           username_accounts: all.filter(x => /@hesap\./.test(x.email)).length, no_recovery_code: all.filter(x => /@hesap\./.test(x.email) && !rec[x.id]).length,
           new_7d: all.length, new_30d: all.length, active_7d: all.length, links_active: links.filter(l => l.status === 'active').length,
           requests_pending: J('__fakeRequests', []).filter(r => r.status === 'pending').length, notes_total: J('__fakeNotes', []).length,
-          cloud_users: new Set(db.map(r => r.user_id)).size, cloud_bytes: db.reduce((n, r) => n + JSON.stringify(r.data).length, 0), ai_today: 0, ai_users_today: 0 }, error: null };
+          cloud_users: new Set(db.map(r => r.user_id)).size, cloud_bytes: db.reduce((n, r) => n + JSON.stringify(r.data).length, 0), ai_today: 0, ai_users_today: 0, feedback_new: J('__fakeFeedback', []).filter(f => f.status === 'new').length, feedback_total: J('__fakeFeedback', []).length }, error: null };
         if (name === 'admin_list_users') return { data: all.map(x => ({ id: x.id, full_name: x.meta.full_name || '', login: loginOf(x), account_type: isDoc(x) ? 'doctor' : 'patient',
           is_admin: (window.__admins || []).includes(x.id), doctor_code: x.doctorCode || null, doctor_verified: doctorVerified(x.id), created_at: x.createdAt, last_sign_in_at: x.lastSignIn,
           store_count: db.filter(r => r.user_id === x.id).length, data_bytes: db.filter(r => r.user_id === x.id).reduce((n, r) => n + JSON.stringify(r.data).length, 0),

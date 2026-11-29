@@ -44,6 +44,7 @@
   var tab = "overview";
   var stats = null, doctors = [], users = [], flags = [];
   var armedBarcode = null; // barkod önerisi kaldırma: ikinci dokunuş bekleyen
+  var feedback = [], fbFilter = "open", armedFeedback = null; // geri bildirimler (admin_feedback_list)
   var filter = "pending", query = "";
   var ufilter = "all", uquery = "";
   var armed = null;        // doktor onayı: ikinci dokunuş bekleyen
@@ -79,7 +80,7 @@
       var on = b.getAttribute("data-admin-tab") === t;
       b.classList.toggle("is-active", on); b.setAttribute("aria-selected", on ? "true" : "false");
     });
-    ["overview", "users", "doctors", "barcodes", "audit", "guide"].forEach(function (k) { show($("vadTab-" + k), k === t); });
+    ["overview", "users", "doctors", "barcodes", "feedback", "audit", "guide"].forEach(function (k) { show($("vadTab-" + k), k === t); });
   }
 
   /* ---------------- Veri ---------------- */
@@ -90,7 +91,7 @@
     var btn = $("vadRefreshBtn"); if (btn) btn.disabled = true;
     try {
       var c = await VitaCloud.getClient();
-      var res = await Promise.all([c.rpc("admin_stats"), c.rpc("admin_list_doctors"), c.rpc("admin_list_users"), c.rpc("admin_audit_recent", { p_limit: 40 }), c.rpc("admin_barcode_flags", { p_limit: 100 })]);
+      var res = await Promise.all([c.rpc("admin_stats"), c.rpc("admin_list_doctors"), c.rpc("admin_list_users"), c.rpc("admin_audit_recent", { p_limit: 40 }), c.rpc("admin_barcode_flags", { p_limit: 100 }), c.rpc("admin_feedback_list", { p_status: null, p_limit: 300 })]);
       if (res.some(function (r) { return denied(r.error); })) {
         stats = null; doctors = []; users = [];
         setMsg("vadMsg", "Bu ekran yalnız yöneticiler içindir.", "error");
@@ -100,6 +101,7 @@
         if (!res[2].error) users = Array.isArray(res[2].data) ? res[2].data : [];
         renderAudit(!res[3].error && Array.isArray(res[3].data) ? res[3].data : []);
         if (!res[4].error) flags = Array.isArray(res[4].data) ? res[4].data : [];
+        if (!res[5].error) feedback = Array.isArray(res[5].data) ? res[5].data : [];
         if (res.some(function (r) { return r.error; })) setMsg("vadMsg", "Bazı bilgiler alınamadı. İnternet bağlantınızı kontrol edip Yenile'ye dokunun.", "error");
         else if (!keepMsg) setMsg("vadMsg", "");
         var up = $("vadUpdatedAt"); if (up) up.textContent = "Son yenileme: " + new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
@@ -112,7 +114,7 @@
     }
     renderAll();
   }
-  function renderAll() { renderOverview(); renderDoctors(); renderUsers(); renderBarcodes(); }
+  function renderAll() { renderOverview(); renderDoctors(); renderUsers(); renderBarcodes(); renderFeedback(); }
 
   /* ---------------- Özet ---------------- */
   function renderOverview() {
@@ -123,6 +125,8 @@
     var items = [];
     if (s.doctors_pending > 0) items.push(["fa-user-doctor", s.doctors_pending + " doktor onay bekliyor", "Kimliklerini doğrulayıp Doktorlar sekmesinden onaylayın.", "doctors"]);
     if (s.no_recovery_code > 0) items.push(["fa-shield-halved", s.no_recovery_code + " takma ad hesabında kurtarma kodu yok", "Bu kullanıcılar şifrelerini unutursa hesaplarına dönemez; Ayarlar > Veriler ve yedek'ten kod oluşturabilirler.", "users"]);
+    var fbNew = feedback.filter(function (f) { return f.status === "new"; }).length;
+    if (fbNew) items.push(["fa-comment-dots", fbNew + " yeni geri bildirim", "Kullanıcıların uygulama içinden gönderdiği öneri ve hata bildirimleri.", "feedback"]);
     if (flags.length) items.push(["fa-barcode", flags.length + " barkod önerisi denetim bekliyor", "Aynı barkoda farklı ad girilmiş ya da \"yanlış\" bildirimi almış takviye barkodları.", "barcodes"]);
     if (s.ai_today >= 80) items.push(["fa-robot", "Yapay zekâ günlük kotası doluyor (" + s.ai_today + " / 100)", "Kota dolunca kullanıcılar yerel motora geçer; yarın sıfırlanır.", null]);
     if (!items.length) items.push(["fa-circle-check", "Bekleyen iş yok", "Onay bekleyen doktor ya da dikkat gerektiren durum bulunmuyor.", null]);
@@ -345,7 +349,62 @@
   }
 
   /* ---------------- İşlem kaydı ---------------- */
-  var ACTION_TEXT = { doctor_verify: " onayladı: ", doctor_unverify: " onayı kaldırdı: ", user_delete: " hesabı sildi: ", barcode_remove: " barkod önerisini kaldırdı: " };
+  var ACTION_TEXT = { doctor_verify: " onayladı: ", doctor_unverify: " onayı kaldırdı: ", user_delete: " hesabı sildi: ", barcode_remove: " barkod önerisini kaldırdı: ", feedback_delete: " geri bildirimi sildi: " };
+
+  /* ---------------- Geri bildirimler (supabase/migrations/20261129140000_geri_bildirim.sql) ----------------
+     Metinler kullanıcıdan gelir: YALNIZ textContent. */
+  var FB_STATUS = { "new": ["Yeni", "wait"], read: ["Okundu", null], done: ["Çözüldü", "ok"] };
+  function renderFeedback() {
+    var ul = $("vadFeedbackList"), badge = $("vadTabBadgeFeedback");
+    var fresh = feedback.filter(function (f) { return f.status === "new"; }).length;
+    if (badge) { badge.textContent = fresh ? String(fresh) : ""; show(badge, fresh > 0); }
+    Array.prototype.forEach.call(document.querySelectorAll("[data-admin-fbfilter]"), function (b) {
+      var on = b.getAttribute("data-admin-fbfilter") === fbFilter; b.classList.toggle("is-on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    if (!ul) return;
+    ul.textContent = "";
+    var list = feedback.filter(function (f) { return fbFilter === "all" || (fbFilter === "done" ? f.status === "done" : f.status !== "done"); });
+    if (!list.length) { ul.appendChild(el("li", "vad-empty", fbFilter === "done" ? "Çözüldü olarak işaretlenmiş geri bildirim yok." : fbFilter === "all" ? "Henüz geri bildirim gelmedi." : "Açık geri bildirim yok.")); return; }
+    list.forEach(function (f) {
+      var li = el("li", "vad-card vad-fb" + (f.status === "new" ? " is-new" : ""));
+      var head = el("div", "vad-card-head");
+      var who = el("div", "vad-who");
+      who.appendChild(el("strong", "vad-name", (f.kind || "Geri bildirim") + " · " + (f.area || "Genel")));
+      who.appendChild(el("span", "vad-code", (f.sender_label || "Kullanıcı") + (f.account_type === "doctor" ? " · doktor" : f.account_type === "patient" ? " · hasta" : "") + " · " + fmtDate(f.created_at, true)));
+      head.appendChild(who);
+      var st = FB_STATUS[f.status] || FB_STATUS.read;
+      var stb = el("span", "vad-tag", st[0]); if (st[1]) stb.setAttribute("data-tone", st[1]); head.appendChild(stb);
+      li.appendChild(head);
+      li.appendChild(el("p", "vad-fb-msg", f.message || ""));
+      var meta = el("div", "vad-actions");
+      if (f.rating) { var r = el("span", "vad-tag", "Kolaylık " + f.rating + "/5"); if (f.rating <= 2) r.setAttribute("data-tone", "no"); meta.appendChild(r); }
+      if (f.app_version) meta.appendChild(el("span", "vad-tag", "Sürüm " + f.app_version));
+      li.appendChild(meta);
+      var acts = el("div", "vad-actions");
+      var act = function (label, val, cls) { var b = el("button", "vad-btn" + (cls ? " " + cls : ""), label); b.type = "button"; b.setAttribute("data-admin-fb", f.id + "|" + val); acts.appendChild(b); };
+      if (f.status === "new") act("Okundu", "read");
+      if (f.status !== "done") act("Çözüldü", "done", "vad-btn-ok"); else act("Yeniden aç", "read");
+      var armed = armedFeedback === f.id;
+      act(armed ? "Silmeyi onayla" : "Sil", "delete", "vad-btn-off" + (armed ? " is-armed" : ""));
+      li.appendChild(acts);
+      ul.appendChild(li);
+    });
+  }
+  async function feedbackAction(spec) {
+    var i = spec.lastIndexOf("|"), id = spec.slice(0, i), val = spec.slice(i + 1);
+    if (val === "delete" && armedFeedback !== id) { armedFeedback = id; renderFeedback(); setTimeout(function () { if (armedFeedback === id) { armedFeedback = null; renderFeedback(); } }, 4000); return; }
+    armedFeedback = null;
+    try {
+      var c = await VitaCloud.getClient();
+      var r = val === "delete" ? await c.rpc("admin_feedback_delete", { p_id: id }) : await c.rpc("admin_feedback_set_status", { p_id: id, p_status: val });
+      var ok = r && r.data === true;
+      if (ok && val !== "delete") feedback.forEach(function (f) { if (f.id === id) f.status = val; });
+      if (ok && val === "delete") feedback = feedback.filter(function (f) { return f.id !== id; });
+      setMsg("vadFeedbackMsg", ok ? (val === "delete" ? "Geri bildirim silindi; işlem kaydına yazıldı." : "Güncellendi.") : "İşlem yapılamadı (başka bir yönetici değiştirmiş olabilir).", ok ? "ok" : "error");
+    } catch (_) { setMsg("vadFeedbackMsg", "İşlem yapılamadı. İnternet bağlantınızı kontrol edin.", "error"); }
+    renderFeedback(); renderOverview();
+    if (val === "delete") load(true);
+  }
 
   /* ---------------- Paylaşımlı barkodlar (supabase/migrations/20261129100000_paylasimli_barkod.sql) ---------------- */
   function renderBarcodes() {
@@ -416,6 +475,8 @@
     var go = t.closest("[data-admin-delete-go]"); if (go) { deleteUser(go.getAttribute("data-admin-delete-go")); return; }
     if (t.closest("[data-admin-delete-cancel]")) { deleting = null; renderUsers(); return; }
     var bc = t.closest("[data-admin-barcode]"); if (bc) { removeBarcode(bc.getAttribute("data-admin-barcode")); return; }
+    var fb = t.closest("[data-admin-fb]"); if (fb) { feedbackAction(fb.getAttribute("data-admin-fb")); return; }
+    var ff = t.closest("[data-admin-fbfilter]"); if (ff) { fbFilter = ff.getAttribute("data-admin-fbfilter"); armedFeedback = null; renderFeedback(); return; }
     if (t.closest("#vadRefreshBtn")) { load(false); }
   });
   document.addEventListener("input", function (e) {
