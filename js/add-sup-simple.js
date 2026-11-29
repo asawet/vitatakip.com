@@ -107,9 +107,10 @@
   }
 
   /* Barkod kamerası araçları (ilaç ve takviye kamerası):
-     - Kamera görüntüsü açılınca bir kez: sürekli odak + sürekli pozlama, destekleniyorsa 1,8× yakınlaştırma.
-       Telefonlar ~10 cm altında netleyemez; yakınlaştırma telefonu uzakta tutup barkodu büyük ve NET görmeyi sağlar.
-     - Fener ve yakınlaştırma (1× / 1,8× / 2,5×) düğmeleri: yalnız kamera destekliyorsa görünür.
+     - Kamera görüntüsü açılınca bir kez: sürekli odak + sürekli pozlama. Otomatik yakınlaştırma YOK: okuyucu kameranın
+       tam çözünürlüğünde okuduğundan yakınlaştırma ayrıntı katmaz; Samsung'da 2× üstü uzak odaklı telefoto lense geçip
+       bulandırıyordu (2026-11-29 cihaz videosu).
+     - Fener ve yakınlaştırma (1× / 1,5× / 2×) düğmeleri: yalnız kamera destekliyorsa görünür; etiket gerçek değeri gösterir.
      - 8 sn okunmazsa ipucu: biraz uzaklaştırın / fener / fotoğrafını çekin (galeri düğmesi).
      Destek yoksa (ör. iPhone Safari odak/yakınlaştırma vermez) hiçbir şey değişmez. */
   function torchTrack(root) {
@@ -122,14 +123,14 @@
   }
   var tuned = typeof WeakSet === "function" ? new WeakSet() : null;
   function capsOf(t) { try { return (t && t.getCapabilities && t.getCapabilities()) || {}; } catch (_) { return {}; } }
-  function zoomSteps(c) { if (!c.zoom || !(c.zoom.max >= 1.5)) return []; var max = c.zoom.max, min = c.zoom.min || 1; return [Math.max(min, 1), Math.min(1.8, max), Math.min(2.5, max)].filter(function (z, i, a) { return a.indexOf(z) === i; }); }
+  function zoomSteps(c) { if (!c.zoom || !(c.zoom.max >= 1.5)) return []; var max = c.zoom.max, min = c.zoom.min || 1; return [Math.max(min, 1), Math.min(1.5, max), Math.min(2, max)].filter(function (z, i, a) { return a.indexOf(z) === i; }); }
+  function zoomLabel(t) { var z = 1; try { z = (t.getSettings && t.getSettings().zoom) || 1; } catch (_) {} return (Math.round(z * 10) / 10).toString().replace(".", ",") + "×"; }
   function tune(t) {
     if (!t || (tuned && tuned.has(t))) return;
     if (tuned) tuned.add(t);
     var c = capsOf(t), adv = [];
     if (Array.isArray(c.focusMode) && c.focusMode.indexOf("continuous") > -1) adv.push({ focusMode: "continuous" });
     if (Array.isArray(c.exposureMode) && c.exposureMode.indexOf("continuous") > -1) adv.push({ exposureMode: "continuous" });
-    var z = zoomSteps(c); if (z.length > 1) adv.push({ zoom: z[1] });
     adv.forEach(function (a) { try { t.applyConstraints({ advanced: [a] }).catch(function () {}); } catch (_) {} });
   }
   function setupScannerTools(wrapperId, boxSel, galleryBtnId) {
@@ -159,7 +160,7 @@
         var cur = 1; try { cur = (t.getSettings && t.getSettings().zoom) || 1; } catch (_) {}
         var i = steps.findIndex(function (z) { return Math.abs(z - cur) < 0.05; });
         var next = steps[(i + 1) % steps.length];
-        t.applyConstraints({ advanced: [{ zoom: next }] }).then(function () { zbtn.textContent = (Math.round(next * 10) / 10).toString().replace(".", ",") + "×"; }).catch(function () {});
+        t.applyConstraints({ advanced: [{ zoom: next }] }).then(function () { zbtn.textContent = zoomLabel(t); }).catch(function () {});
       });
     }
     var hint = host.querySelector(".vsa-scan-hint");
@@ -179,7 +180,7 @@
       if (btn.classList.contains("hidden") === torchOk) btn.classList.toggle("hidden", !torchOk);
       if (!torchOk && btn.classList.contains("on")) btn.classList.remove("on");
       if (zbtn.classList.contains("hidden") === zoomOk) zbtn.classList.toggle("hidden", !zoomOk);
-      if (zoomOk && t !== lastTrack) { var s = 1; try { s = (t.getSettings && t.getSettings().zoom) || zoomSteps(c)[1]; } catch (_) {} zbtn.textContent = (Math.round(s * 10) / 10).toString().replace(".", ",") + "×"; }
+      if (zoomOk) { var lab = zoomLabel(t); if (zbtn.textContent !== lab) zbtn.textContent = lab; } // her turda gerçek değer (eskiden ilk değerde takılı kalıyordu)
       if (t !== lastTrack) { // yeni kamera açıldı: 8 sn içinde okunmazsa ipucu
         lastTrack = t; clearTimeout(hintTimer);
         if (hint && !hint.classList.contains("hidden")) hint.classList.add("hidden");

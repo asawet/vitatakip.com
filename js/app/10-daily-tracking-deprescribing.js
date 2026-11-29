@@ -617,7 +617,7 @@
       if (window.VitaLiveScan && navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function" && videoEl) {
         const myStream = { s: null };
         try {
-          myStream.s = await navigator.mediaDevices.getUserMedia({ video: window.VITA_SCAN_VIDEO, audio: false });
+          myStream.s = typeof window.vitaOpenScanCamera === "function" ? await window.vitaOpenScanCamera() : await navigator.mediaDevices.getUserMedia({ video: window.VITA_SCAN_VIDEO, audio: false });
           if (wrapper && wrapper.classList.contains("hidden")) { myStream.s.getTracks().forEach(t => t.stop()); return; } // bu arada kapatıldı
           addSupMediaStream = myStream.s;
           if (readerEl) readerEl.classList.add("hidden");

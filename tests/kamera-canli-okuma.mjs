@@ -31,9 +31,10 @@ for (const [W, H, frac, blur, mode] of scenarios) {
       x.filter = 'none';
     };
     let raf; const loop = t => { draw(t || 0); raf = requestAnimationFrame(loop); }; loop();
-    const stream = c.captureStream(30);
-    navigator.mediaDevices.getUserMedia = async () => stream;
-    if (navigator.mediaDevices.enumerateDevices) navigator.mediaDevices.enumerateDevices = async () => [{ kind: 'videoinput', deviceId: 'fake', label: 'back camera', groupId: 'g' }];
+    // Her açılışta yeni akış (lens seçimi akışı kapatıp yeniden açabilir); tek arka kamera
+    const streams = []; const stream = { getTracks: () => streams.flatMap(s => s.getTracks()) };
+    navigator.mediaDevices.getUserMedia = async () => { const s = c.captureStream(30); streams.push(s); return s; };
+    navigator.mediaDevices.enumerateDevices = async () => [];
     window.ensureCameraPermissionForFeature = async () => true; window.Html5Qrcode = class { constructor() { throw new Error('html5 kapalı'); } }; window.loadHtml5QrCodeLibrary = async () => window.Html5Qrcode;
     window.vitaMedCamEngine = () => (document.getElementById('addMedCameraVideo').classList.contains('hidden') ? 'html5' : 'tam çözünürlük'); window.__hit = null; const t0 = performance.now();
     if (mode === 'med' || mode === 'medlow') {
@@ -59,6 +60,48 @@ for (const [W, H, frac, blur, mode] of scenarios) {
   log(name, !!(r.hit && r.hit.k && r.hit.ms < 3000), r.hit ? `${r.hit.ms} ms` : 'okunmadı (10 sn)');
   await sleep(500);
 }
+/* Lens seçimi: Samsung benzeri 4 kamera; "arka kamera" isteği feneri olmayan geniş açılıyı verir → fenerli ana kamera
+   ("camera2 0") seçilir ve hatırlanır; ikinci açılışta doğrudan o açılır */
+const sel = await p.evaluate(async () => {
+  safeLocalStorageRemoveItem('vita_scan_camera_id');
+  const c = document.createElement('canvas'); c.width = 64; c.height = 48;
+  const opened = [];
+  navigator.mediaDevices.getUserMedia = async cons => {
+    const id = (cons.video && cons.video.deviceId && cons.video.deviceId.exact) || 'wide'; opened.push(id);
+    const s = c.captureStream(5); const t = s.getVideoTracks()[0];
+    t.getCapabilities = () => (id === 'main' ? { torch: true, zoom: { min: 1, max: 8 } } : { zoom: { min: 1, max: 4 } });
+    t.getSettings = () => ({ deviceId: id }); return s;
+  };
+  navigator.mediaDevices.enumerateDevices = async () => [
+    { kind: 'videoinput', deviceId: 'wide', label: 'camera2 2, facing back' }, { kind: 'videoinput', deviceId: 'front', label: 'camera2 1, facing front' },
+    { kind: 'videoinput', deviceId: 'tele', label: 'camera2 3, facing back' }, { kind: 'videoinput', deviceId: 'main', label: 'camera2 0, facing back' }];
+  const s1 = await vitaOpenScanCamera(); const id1 = s1.getVideoTracks()[0].getSettings().deviceId; s1.getTracks().forEach(t => t.stop());
+  const n = opened.length;
+  const s2 = await vitaOpenScanCamera(); const id2 = s2.getVideoTracks()[0].getSettings().deviceId; s2.getTracks().forEach(t => t.stop());
+  return { id1, id2, first: opened.slice(0, n), second: opened.slice(n) };
+});
+log('Feneri olmayan lens açılırsa fenerli ana arka kamera ("camera2 0") seçilir; ön kamera denenmez', sel.id1 === 'main' && sel.first.join(',') === 'wide,main', JSON.stringify(sel));
+log('Seçilen kamera hatırlanır: sonraki açılışta arama yapılmadan doğrudan o açılır', sel.id2 === 'main' && sel.second.join(',') === 'main', JSON.stringify(sel.second));
+
+/* Tek karede görülen (yanlış) çizgili barkod kabul edilmez; art arda aynı okunan kabul edilir. Karekod tek okumada geçer. */
+const dbl = await p.evaluate(async () => {
+  const c = document.createElement('canvas'); c.width = 320; c.height = 240; const x = c.getContext('2d'); let n = 0;
+  const iv = setInterval(() => { x.fillStyle = n++ % 2 ? '#222' : '#232323'; x.fillRect(0, 0, 320, 240); }, 40);
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = c.captureStream(25); document.body.appendChild(v); await v.play().catch(() => {});
+  const run = async seq => {
+    let i = 0; const got = [];
+    window.BarcodeDetector = class { static async getSupportedFormats() { return ['ean_13', 'data_matrix']; } async detect() { const r = seq[Math.min(i++, seq.length - 1)]; return r ? [{ rawValue: r }] : []; } };
+    const ctl = await VitaLiveScan.start(v, t => got.push(t));
+    await new Promise(r => setTimeout(r, 1500)); ctl.stop(); return got;
+  };
+  const a = await run(['4006381333931', '', '8699569350040', '8699569350040', '']);
+  const b = await run(['\u001d0108699569350040172801311021A5', '']);
+  delete window.BarcodeDetector; clearInterval(iv); v.srcObject.getTracks().forEach(t => t.stop()); v.remove();
+  return { a, b };
+});
+log('Tek karede görülen çizgili barkod (yanlış okuma) elenir; iki karede aynı okunan kabul edilir', dbl.a.length >= 1 && dbl.a.every(t => t === '8699569350040'), JSON.stringify(dbl.a));
+log('Karekod (DataMatrix) tek okumada kabul edilir', dbl.b.length >= 1, JSON.stringify(dbl.b).slice(0, 80));
+
 log('Sayfa hatası yok', errs.length === 0, errs.slice(0, 3).join(' | '));
 console.log(`ÖZET ${results.filter(Boolean).length}/${results.length}`);
 await b.close();

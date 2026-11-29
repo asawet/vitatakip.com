@@ -1102,6 +1102,45 @@
     window.VITA_SCAN_VIDEO = VITA_SCAN_VIDEO;
     window.vitaScanQrbox = vitaScanQrbox;
 
+    /* Tarama kamerası seçimi. Çok kameralı Android telefonlarda (ör. Samsung) Chrome "arka kamera" isteğine ana kamera
+       yerine geniş açılı / ikincil lensi verebiliyor: yakını netleyemez, flaşı yoktur (2026-11-29 cihaz videosu: sürekli
+       bulanık, fener düğmesi yok). Açılan kameranın feneri yoksa diğer arka kameralar denenir (Android'de ana kamera
+       çoğunlukla "camera2 0"); fenerli olan bulunursa seçilir. Seçim cihazda hatırlanır, sonraki açılışta arama yapılmaz. */
+    const VITA_CAM_KEY = "vita_scan_camera_id";
+    const vitaCamGet = () => { try { return (typeof safeLocalStorageGetItem === "function" ? safeLocalStorageGetItem(VITA_CAM_KEY) : localStorage.getItem(VITA_CAM_KEY)) || ""; } catch (_) { return ""; } };
+    const vitaCamSet = id => { try { if (typeof safeLocalStorageSetItem === "function") safeLocalStorageSetItem(VITA_CAM_KEY, id || ""); else localStorage.setItem(VITA_CAM_KEY, id || ""); } catch (_) {} };
+    const vitaTrackCaps = s => { try { const t = s && s.getVideoTracks()[0]; return (t && t.getCapabilities && t.getCapabilities()) || {}; } catch (_) { return {}; } };
+    const vitaTrackId = s => { try { const t = s && s.getVideoTracks()[0]; return (t && t.getSettings && t.getSettings().deviceId) || ""; } catch (_) { return ""; } };
+    const vitaStopStream = s => { try { s && s.getTracks().forEach(t => t.stop()); } catch (_) {} };
+    async function vitaOpenScanCamera() {
+      const md = navigator.mediaDevices;
+      const byId = id => ({ video: { deviceId: { exact: id }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+      const open = c => vitaWithTimeout(md.getUserMedia(c), 8000);
+      const saved = vitaCamGet();
+      if (saved) { try { return await open(byId(saved)); } catch (_) { vitaCamSet(""); } }
+      const first = await open({ video: VITA_SCAN_VIDEO, audio: false });
+      const origId = vitaTrackId(first);
+      if (vitaTrackCaps(first).torch || typeof md.enumerateDevices !== "function") { if (origId) vitaCamSet(origId); return first; }
+      let others = [];
+      try {
+        others = (await md.enumerateDevices()).filter(d => d.kind === "videoinput" && d.deviceId && d.deviceId !== origId && /back|rear|environment|arka/i.test(d.label || ""));
+        others.sort((a, b) => (/camera2 0\b/.test(b.label) ? 1 : 0) - (/camera2 0\b/.test(a.label) ? 1 : 0));
+      } catch (_) { others = []; }
+      if (!others.length) { if (origId) vitaCamSet(origId); return first; }
+      vitaStopStream(first); // çoğu telefon iki kamerayı aynı anda açamaz
+      for (const d of others.slice(0, 4)) {
+        let s = null;
+        try { s = await open(byId(d.deviceId)); } catch (_) { continue; }
+        if (vitaTrackCaps(s).torch) { vitaCamSet(d.deviceId); return s; }
+        vitaStopStream(s);
+      }
+      // Fenerli kamera yok (ör. iPhone): ilk açılan kamera
+      const back = await open(origId ? byId(origId) : { video: VITA_SCAN_VIDEO, audio: false });
+      if (origId) vitaCamSet(origId);
+      return back;
+    }
+    window.vitaOpenScanCamera = vitaOpenScanCamera;
+
     /* Canlı barkod okuyucu (ilaç ve takviye kamerası birincil yol). html5-qrcode okuma alanını EKRANDAKİ boyuta (~330 px)
        küçültüp çözüyordu: kamera 1920×1080 verse de EAN çizgileri birbirine karışıyor, barkod ekranın yarısını
        kaplamadıkça okunmuyordu (2026-11-29 ölçümü). Burada kare kameranın KENDİ çözünürlüğünde kesilir:
@@ -1109,7 +1148,16 @@
        Çözücü: cihazın yerel okuyucusu (BarcodeDetector, Android) → yoksa ZXing (iPhone / masaüstü). */
     const VitaLiveScan = {
       async start(video, onText) {
-        let alive = true, tick = 0, busy = false;
+        let alive = true, tick = 0, busy = false, last = "", lastAt = 0;
+        /* Çizgili barkod (EAN/UPC/Code-128) art arda iki karede AYNI okunmadan kabul edilmez: bulanık karede kontrol
+           hanesi tesadüfen tutan yanlış okuma elenir (cihaz videosu: Travazol kutusunda başka numara). Karekod
+           (DataMatrix/QR) hata düzeltmeli olduğundan tek okuma yeter. */
+        const confirmed = text => {
+          if (text.length > 14 || /\D/.test(text)) return true;
+          const now = performance.now();
+          if (text === last && now - lastAt < 2000) return true;
+          last = text; lastAt = now; return false;
+        };
         const canvas = document.createElement("canvas");
         const ctx = canvas.getContext("2d", { willReadFrequently: true });
         let detector = null, zxReader = null;
@@ -1145,7 +1193,7 @@
               let text = "";
               if (detector) { const codes = await detector.detect(canvas); text = codes && codes[0] && codes[0].rawValue ? String(codes[0].rawValue) : ""; }
               else { try { const res = zxReader.decodeFromCanvas(canvas); text = res && res.getText ? String(res.getText()) : ""; } catch (_) { /* bu karede barkod yok */ } }
-              if (text && alive) onText(text);
+              if (text && alive && confirmed(text)) onText(text);
             } catch (_) { /* kare çizilemedi: sıradaki */ }
             busy = false;
           }
@@ -1186,7 +1234,7 @@
       // 1) Birincil: kendi kamera akışımız + kameranın tam çözünürlüğünde okuma (VitaLiveScan). Olmazsa html5-qrcode.
       if (window.VitaLiveScan && navigator.mediaDevices?.getUserMedia && video) {
         try {
-          vitaMedCam.stream = await vitaWithTimeout(navigator.mediaDevices.getUserMedia({ video: VITA_SCAN_VIDEO, audio: false }), 10000);
+          vitaMedCam.stream = await vitaWithTimeout(vitaOpenScanCamera(), 30000);
           if (session !== vitaMedCam.session) { stopVitaMedCamera(); return; }
           reader?.classList.add("hidden");
           video.srcObject = vitaMedCam.stream; video.muted = true; video.setAttribute("playsinline", "true"); video.classList.remove("hidden");
