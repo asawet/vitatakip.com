@@ -908,7 +908,7 @@
         addSupLastLookup = { barcode: barcodeKey, source: result.found ? result.source : "none", shared: result.shared || null, sharedName: result.source === "shared" ? result.item.urunAdi : "" };
         if (result.found) {
           applySupplementLookupResult(result.item, result.sourceLabel, Boolean(result.verifyHint));
-          if (result.source === "shared") appendAddSupSharedVerdict(barcodeKey, result.shared);
+          if (result.source === "shared" && !(result.shared && result.shared.mine)) appendAddSupSharedVerdict(barcodeKey, result.shared);
           return result;
         }
         const guessText = result.guess && result.guess.text ? ` ${result.guess.text}` : "";

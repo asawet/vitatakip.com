@@ -167,7 +167,7 @@
         const r = await vitaWithTimeoutShared(c.rpc("barcode_shared_lookup", { p_barcode: key }), 6000);
         const row = r && !r.error && Array.isArray(r.data) ? r.data[0] : null;
         if (!row || !row.urun_adi) return null;
-        return { urunAdi: row.urun_adi, marka: row.marka || "", etkenMadde: row.etken_madde || "", _shared: { nameKey: row.name_key, verified: Boolean(row.ai_verified), users: Number(row.users) || 0, confirms: Number(row.confirms) || 0 } };
+        return { urunAdi: row.urun_adi, marka: row.marka || "", etkenMadde: row.etken_madde || "", _shared: { nameKey: row.name_key, verified: Boolean(row.ai_verified), users: Number(row.users) || 0, confirms: Number(row.confirms) || 0, mine: row.mine === true } };
       } catch (_) { return null; }
     }
     async function reportVitaSharedBarcode(key, nameKey, kind) {
@@ -416,8 +416,9 @@
         const sh = await lookupVitaSharedBarcode(key);
         if (sh) return {
           found: true, mode, barcode: key, item: sh, source: "shared", shared: sh._shared, steps,
-          sourceLabel: sh._shared.verified ? "Topluluk kaydı · yapay zekâ ile teyitli" : `Topluluk kaydı · ${sh._shared.users} kullanıcı aynı adı girdi`,
-          verifyHint: !sh._shared.verified
+          // Kişinin kendi öğrettiği barkod (başka cihazında): kendi yazdığı ad, "Doğru mu?" sorulmaz
+          sourceLabel: sh._shared.mine ? "Sizin öğrettiğiniz kayıt (hesabınızda kayıtlı)" : sh._shared.verified ? "Topluluk kaydı · yapay zekâ ile teyitli" : `Topluluk kaydı · ${sh._shared.users} kullanıcı aynı adı girdi`,
+          verifyHint: !sh._shared.mine && !sh._shared.verified
         };
       }
       // 3) Ücretsiz açık katalog — yalnızca takviye (ilaç barkodu sağlık verisi olduğu için dış kataloğa gönderilmez)

@@ -47,6 +47,15 @@ const s1 = await p.evaluate(() => (window.__barcodeShares || []).slice(-1)[0]);
 log('Elle kaydedince barkod öneri olarak gönderilir (fotoğrafsız)', s1 && s1.barcode === X.replace(/^0+/, '') && s1.urunAdi === 'Deneme D3 1000 IU' && !s1.image, JSON.stringify(s1));
 await logout();
 
+/* 1b) A başka cihazında (cihaz belleği boş): kendi öğrettiği teyitsiz barkod hemen tanınır; "Doğru mu?" sorulmaz */
+await p.evaluate(() => { openAuthModal(); VitaAuthUI.showCloud(); VitaAuthUI.setMode('login'); });
+await p.evaluate(() => { document.getElementById('cloudInputIdentifier').value = 'ayse_bk'; document.getElementById('cloudInputPassword').value = 'parola123'; document.getElementById('cloudSubmitBtn').click(); }); await sleep(1800);
+await p.evaluate(() => { try { closeProfileModal(); } catch (e) {} try { finishVitaSpotlightTour(true); } catch (e) {} });
+const a2 = await scan(X);
+const a2v = await p.evaluate(() => !!document.querySelector('.vsh-verdict'));
+log('Kendi öğrettiği barkod diğer cihazında hemen tanınır ("Sizin öğrettiğiniz kayıt"); "Doğru mu?" sorulmaz', /Sizin öğrettiğiniz kayıt/.test(a2.fb) && a2.name === 'Deneme D3 1000 IU' && !a2v, a2.fb.slice(0, 120));
+await logout();
+
 /* 2) B: tek ve teyitsiz öneri başkasına görünmez; B aynı adla öğretir */
 const B = await signup('Bora Deneme', 'bora_bk');
 const b1 = await scan(X);

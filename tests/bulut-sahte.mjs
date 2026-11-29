@@ -152,8 +152,14 @@ export const fakeCloudPreload = () => {
       const groupsOf = code => { const g = {}; bcs().filter(x => x.barcode === code).forEach(x => { const k = (g[x.name_key] = g[x.name_key] || { name_key: x.name_key, av: false, subs: new Set(), last: x }); k.av = k.av || x.ai_verified; k.subs.add(x.submitter); if (x.ai_verified || !k.last.ai_verified) k.last = x; }); return Object.values(g).map(k => { const r = bcr().filter(x => x.barcode === code && x.name_key === k.name_key); return { ...k, u: k.subs.size, c: r.filter(x => x.kind === 'confirm').length, w: r.filter(x => x.kind === 'wrong').length }; }); };
       if (name === 'barcode_shared_lookup') {
         if (!uid) return { data: null, error: { code: '42501', message: 'Oturum gerekli.' } };
-        const best = groupsOf(String((args || {}).p_barcode || '')).filter(k => (k.av || k.u >= 2) && k.w < Math.max(2, k.c + k.u)).sort((a, b) => Number(b.av) - Number(a.av) || (b.u + b.c - b.w) - (a.u + a.c - a.w))[0];
-        return { data: best ? [{ urun_adi: best.last.urun_adi, marka: best.last.marka, etken_madde: best.last.etken_madde, name_key: best.name_key, ai_verified: best.av, users: best.u, confirms: best.c, wrongs: best.w }] : [], error: null };
+        // 20261129190000_barkod_kendi_kaydi.sql: kişinin kendi önerisi her zaman döner ve önce gelir (mine)
+        const code = String((args || {}).p_barcode || '');
+        const best = groupsOf(code).map(k => ({ ...k, mn: bcs().some(x => x.barcode === code && x.name_key === k.name_key && x.submitter === uid) }))
+          .filter(k => k.mn || ((k.av || k.u >= 2) && k.w < Math.max(2, k.c + k.u)))
+          .sort((a, b) => Number(b.mn) - Number(a.mn) || Number(b.av) - Number(a.av) || (b.u + b.c - b.w) - (a.u + a.c - a.w))[0];
+        const own = best && best.mn ? bcs().filter(x => x.barcode === code && x.name_key === best.name_key && x.submitter === uid).pop() : null;
+        const src = own || (best && best.last);
+        return { data: best ? [{ urun_adi: src.urun_adi, marka: src.marka, etken_madde: src.etken_madde, name_key: best.name_key, ai_verified: best.av, users: best.u, confirms: best.c, wrongs: best.w, mine: best.mn }] : [], error: null };
       }
       if (name === 'barcode_shared_report') {
         if (!uid) return { data: null, error: { code: '42501', message: 'Oturum gerekli.' } };
