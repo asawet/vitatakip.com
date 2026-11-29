@@ -36,7 +36,7 @@ await p.evaluate(() => document.querySelector('.lt-pt').dispatchEvent(new MouseE
 const tip = await p.evaluate(() => document.getElementById('ltTip').innerText);
 log('Noktaya gelince tarih, değer, birim', /14\.05\.2026/.test(tip) && /1,5 mg\/dL/.test(tip), tip);
 await p.evaluate(() => document.getElementById('labTrendAccordionToggle').scrollIntoView()); await sleep(200);
-await p.screenshot({ path: 'grafik.png' });
+if (process.env.VT_SHOTS) await p.screenshot({ path: process.env.VT_SHOTS + '/grafik.png' });
 await p.click('#labTrendAccordionToggle'); await sleep(600);
 log('Tekrar kapanır', await p.evaluate(() => document.getElementById('acc-labtrend').classList.contains('lt-closed') && document.getElementById('label-acc-labtrend').innerText === 'Göster'));
 log('Hata yok', errs.length === 0, errs.join(' | '));

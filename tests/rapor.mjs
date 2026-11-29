@@ -23,7 +23,7 @@ log('Testler laboratuvar/muayene olarak listelenir (≤ 30)', I.tests <= 30, Str
 const single = await p.evaluate(() => ({ toggle: !!document.getElementById('rsModeToggle'), mode: getDoctorReportMode(), modeBar: !!document.getElementById('btnReportModeConcise') && document.getElementById('btnReportModeConcise').offsetParent !== null }));
 log('Tek birleşik rapor: kısa/ayrıntılı geçişi yok', !single.toggle && single.mode === 'concise' && !single.modeBar, JSON.stringify(single));
 const H = await p.evaluate(() => document.documentElement.scrollHeight);
-await p.screenshot({ path: 'rep_new.png', fullPage: true });
+if (process.env.VT_SHOTS) await p.screenshot({ path: process.env.VT_SHOTS + '/rep_new.png', fullPage: true });
 // Gebelik: eGFR yok
 await p.evaluate(() => { state.user.pregnancyStage = 't2'; saveState(); renderReportTab(); });
 const g = await p.evaluate(() => document.getElementById('repSimple').innerText);

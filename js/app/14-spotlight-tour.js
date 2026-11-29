@@ -381,10 +381,20 @@
       }
     }
 
+    /* Doktor hesabı: hastalar için hazırlanmış 4 adımlık tur önerilmez; doktorlara ilk girişte kendi
+       "Doktor Rehberi" açılır (js/sunum-rehberi.js). */
+    function isVitaDoctorAccount() {
+      try {
+        if (window.VitaCloud && typeof VitaCloud.accountTypeOf === "function") return VitaCloud.accountTypeOf(activeUserId) === "doctor";
+        const p = window.VitaCloud && VitaCloud.cachedProfile ? VitaCloud.cachedProfile(activeUserId) : null;
+        return Boolean(p && p.account_type === "doctor");
+      } catch (_) { return false; }
+    }
     function startVitaSpotlightIfFirstVisit() {
       if (!activeUserId || safeLocalStorageGetItem(`vitatakip_spotlight_seen_${activeUserId}`) === "true") return;
+      if (isVitaDoctorAccount()) return;
       window.setTimeout(() => {
-        if (!activeUserId || vitaSpotlightActive) return;
+        if (!activeUserId || vitaSpotlightActive || isVitaDoctorAccount()) return;
         if (safeLocalStorageGetItem(`vitatakip_spotlight_seen_${activeUserId}`) === "true") return;
         if (!document.getElementById("profileModal")?.classList.contains("hidden")) return;
         if (document.getElementById("vitaLegalOnboarding")) return;
