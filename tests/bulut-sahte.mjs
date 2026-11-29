@@ -36,7 +36,7 @@ export const fakeCloudPreload = () => {
         users[email] = u; localStorage.setItem('__fakeUsers', JSON.stringify(users));
         const s = mkSession(u); VitaCloud.authStorage.setItem(KEY, JSON.stringify(s)); return { data: { user: { ...s.user, identities: [{}] }, session: s }, error: null };
       },
-      async signInWithPassword({ email, password }) {
+      async signInWithPassword({ email, password }) { window.__signInCount = (window.__signInCount || 0) + 1;
         const u = users[email]; if (!u || u.password !== password) return { data: {}, error: { code: 'invalid_credentials', status: 400, message: 'Invalid login credentials' } };
         u.lastSignIn = new Date().toISOString(); localStorage.setItem('__fakeUsers', JSON.stringify(users));
         const s = mkSession(u); VitaCloud.authStorage.setItem(KEY, JSON.stringify(s)); return { data: { user: s.user, session: s }, error: null };

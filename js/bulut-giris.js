@@ -123,6 +123,21 @@
     else { btn.removeAttribute("aria-busy"); setMode(mode); }
   }
 
+  /* Çok fazla hatalı denemede giriş düğmesi süre dolana kadar kapalı (js/bulut.js signIn deneme kilidi) */
+  var lockTimer = null;
+  function lockButton(sec) {
+    var btn = $("cloudSubmitBtn"); if (!btn) return;
+    clearInterval(lockTimer);
+    var end = Date.now() + sec * 1000;
+    var tick = function () {
+      var left = Math.ceil((end - Date.now()) / 1000);
+      if (left <= 0 || mode !== "login") { clearInterval(lockTimer); btn.disabled = false; setMode(mode); return; }
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-lock" aria-hidden="true"></i><span>Tekrar denemek için ' + (left >= 90 ? Math.ceil(left / 60) + " dk" : left + " sn") + "</span>";
+    };
+    tick(); lockTimer = setInterval(tick, 1000);
+  }
+
   /* ---------------- Gönderim ---------------- */
   async function submit(ev) {
     if (ev && ev.preventDefault) ev.preventDefault();
@@ -162,7 +177,11 @@
             accountType: acct, consentAt: acct === "patient" ? new Date().toISOString() : null, doctorPledgeAt: acct === "doctor" ? new Date().toISOString() : null })
         : await VitaCloud.signIn(identifier, password);
     } finally { setBusy(false); }
-    if (!res || !res.ok) { setMessage((res && res.error) || "İşlem tamamlanamadı.", true, true); return false; }
+    if (!res || !res.ok) {
+      setMessage((res && res.error) || "İşlem tamamlanamadı.", true, true);
+      if (res && res.code === "locked" && res.retryAfter) lockButton(res.retryAfter);
+      return false;
+    }
     if (!res.session) { setMode("login"); setMessage("Hesap oluşturuldu ancak oturum açılamadı. Lütfen giriş yapın.", false); return false; } // setMode mesajı temizler: önce mod
     if (pwInput) pwInput.value = "";
     if ($("cloudInputPasswordConfirm")) $("cloudInputPasswordConfirm").value = "";

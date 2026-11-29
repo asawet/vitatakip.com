@@ -228,14 +228,55 @@
     } catch (e) { return fail(e); }
   }
 
+  /* Giriş deneme kilidi (bu cihazda). Supabase ücretsiz planında hesap başına kilit yok (Password Verification Hook yalnız
+     Team/Enterprise); sunucu yalnız IP başına sınırlar (Dashboard > Authentication > Rate Limits). Burada:
+     - aynı hesaba 5 hatalı denemeden sonra 30 sn bekleme; her yeni hatada iki katı, en fazla 15 dk (1 saat hatasızsa sayaç sıfırlanır)
+     - cihaz genelinde 15 dk içinde 20 hatalı deneme (farklı hesaplar dahil) → 15 dk bekleme
+     - doğru şifreyle giriş o hesabın sayacını sıfırlar. Hesap adı açık saklanmaz (kısa özet). */
+  var GUARD_KEY = "vita_login_guard", GUARD_FREE = 5, GUARD_BASE_MS = 30000, GUARD_MAX_MS = 15 * 60000, DEVICE_MAX = 20, DEVICE_WIN_MS = 15 * 60000;
+  function guardId(email) { var h = 2166136261; for (var i = 0; i < email.length; i++) { h ^= email.charCodeAt(i); h = Math.imul(h, 16777619); } return "h" + (h >>> 0).toString(36); }
+  function guardRead() { try { var g = JSON.parse(localStorage.getItem(GUARD_KEY) || "{}"); return g && typeof g === "object" ? g : {}; } catch (_) { return {}; } }
+  function guardWrite(g) { try { localStorage.setItem(GUARD_KEY, JSON.stringify(g)); } catch (_) {} }
+  function guardWait(email) {
+    var g = guardRead(), now = Date.now(), a = g[guardId(email)] || {}, d = g.cihaz || {};
+    var until = Math.max(Number(a.until) || 0, Number(d.until) || 0);
+    return until > now ? Math.ceil((until - now) / 1000) : 0;
+  }
+  function guardFail(email) {
+    var g = guardRead(), now = Date.now(), id = guardId(email);
+    var a = g[id] || { n: 0 };
+    if (a.last && now - a.last > 3600000) a = { n: 0 };
+    a.n = (a.n || 0) + 1; a.last = now;
+    if (a.n >= GUARD_FREE) a.until = now + Math.min(GUARD_MAX_MS, GUARD_BASE_MS * Math.pow(2, a.n - GUARD_FREE));
+    var d = g.cihaz || {}; d.t = (Array.isArray(d.t) ? d.t : []).filter(function (t) { return now - t < DEVICE_WIN_MS; }); d.t.push(now);
+    if (d.t.length >= DEVICE_MAX) d.until = now + DEVICE_WIN_MS;
+    g[id] = a; g.cihaz = d;
+    Object.keys(g).forEach(function (k) { if (k !== "cihaz" && g[k] && now - (g[k].last || 0) > 86400000) delete g[k]; }); // 1 günden eski kayıtlar
+    guardWrite(g);
+    return { failures: a.n, left: Math.max(0, GUARD_FREE - a.n), wait: guardWait(email) };
+  }
+  function guardOk(email) { var g = guardRead(); delete g[guardId(email)]; guardWrite(g); }
+  function waitText(sec) { return sec >= 90 ? Math.ceil(sec / 60) + " dakika" : sec + " saniye"; }
+
   async function signIn(identifier, password) {
     var email;
     try { email = identifierToEmail(identifier); }
     catch (e) { return { ok: false, code: "identifier", error: "Takma adınızı veya e-posta adresinizi kontrol edin." }; }
+    var wait = guardWait(email);
+    if (wait) return { ok: false, code: "locked", retryAfter: wait, error: "Çok fazla hatalı deneme yapıldı. Güvenliğiniz için " + waitText(wait) + " sonra tekrar deneyin. Şifrenizi unuttuysanız \"Şifremi unuttum\"u kullanın." };
     try {
       var c = await rawClient();
       var res = await c.auth.signInWithPassword({ email: email, password: String(password || "") });
-      if (res.error) return fail(res.error);
+      if (res.error) {
+        var f = fail(res.error);
+        if (f.code === "invalid_credentials") {
+          var st = guardFail(email);
+          if (st.wait) return { ok: false, code: "locked", retryAfter: st.wait, error: "Çok fazla hatalı deneme yapıldı. Güvenliğiniz için " + waitText(st.wait) + " sonra tekrar deneyin. Şifrenizi unuttuysanız \"Şifremi unuttum\"u kullanın." };
+          if (st.left <= 2) f.error += " " + st.left + " deneme hakkınız kaldı; sonra bir süre beklemeniz gerekecek.";
+        }
+        return f;
+      }
+      guardOk(email);
       return { ok: true, user: res.data.user, session: res.data.session };
     } catch (e) { return fail(e); }
   }
