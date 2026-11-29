@@ -627,7 +627,10 @@
           addSupHtml5QrInstance = inst;
           await addSupHtml5QrInstance.start(
             { facingMode: "environment" },
-            { fps: 10, qrbox: (w, h) => { const side = Math.max(120, Math.floor(Math.min(w, h) * 0.75)); return { width: side, height: side }; }, aspectRatio: 1.0 },
+            // Yüksek çözünürlük + geniş (barkoda uygun) okuma alanı, kare kırpma yok (js/app/18a VITA_SCAN_VIDEO)
+            typeof window.vitaScanQrbox === "function"
+              ? { fps: 10, qrbox: window.vitaScanQrbox, videoConstraints: window.VITA_SCAN_VIDEO }
+              : { fps: 10, qrbox: (w, h) => { const side = Math.max(120, Math.floor(Math.min(w, h) * 0.75)); return { width: side, height: side }; } },
             (decodedText) => {
               // Kamera kapatıldıktan sonra gelen gecikmeli okuma ve kontrol hanesi tutmayan yanlış okuma yok sayılır.
               if (!decodedText || addSupHtml5QrInstance !== inst) return;
@@ -655,7 +658,7 @@
 
       try {
         addSupMediaStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          video: window.VITA_SCAN_VIDEO || { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
           audio: false
         });
         if (typeof updateCameraPermissionUI === "function") updateCameraPermissionUI();

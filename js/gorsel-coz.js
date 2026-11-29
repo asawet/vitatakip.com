@@ -104,10 +104,17 @@
   /* Fotoğraftaki barkodu / karekodu cihazda okur: BarcodeDetector (Android Chrome) → ZXing (iOS / masaüstü).
      Okunamazsa null döner (görselde barkod yok). Birkaç ölçekte dener; küçük barkodlar büyük fotoğrafta kaybolmasın. */
   var FORMATS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "data_matrix", "qr_code"];
+  /* Dikey çekilmiş barkod (kutu yan tutulmuş): görüntü 90° döndürülüp bir kez daha denenir */
+  function rotate90(src) {
+    var c = document.createElement("canvas"); c.width = src.height; c.height = src.width;
+    var x = c.getContext("2d"); x.translate(c.width, 0); x.rotate(Math.PI / 2); x.drawImage(src, 0, 0);
+    return c;
+  }
   async function readBarcode(file) {
-    var sizes = [1600, 2400, 1000];
+    var sizes = [1600, 2400, 1000, -1600]; // -1600: 1600 ölçeğinde 90° döndürülmüş
     for (var i = 0; i < sizes.length; i++) {
-      var canvas = await toCanvas(file, { maxSide: sizes[i] });
+      var canvas = await toCanvas(file, { maxSide: Math.abs(sizes[i]) });
+      if (sizes[i] < 0) canvas = rotate90(canvas);
       if ("BarcodeDetector" in window) {
         try {
           var supported = typeof window.BarcodeDetector.getSupportedFormats === "function" ? await window.BarcodeDetector.getSupportedFormats() : FORMATS;

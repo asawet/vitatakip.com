@@ -1090,6 +1090,17 @@
       return cfg;
     }
     window.vitaHtml5ReaderConfig = vitaHtml5ReaderConfig;
+    /* Kamera: yüksek çözünürlük istenir (istenmezse çoğu telefon 640×480 verir; EAN çizgileri okunamayacak kadar incelir).
+       Görüntü kare kırpılmaz; okuma alanı yatay barkoda göre GENİŞ ve karekoda yetecek yükseklikte. Odak/yakınlaştırma:
+       js/add-sup-simple.js (setupScannerTools) kamera açılınca uygular. */
+    const VITA_SCAN_VIDEO = { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } };
+    function vitaScanQrbox(w, h) {
+      const width = Math.max(160, Math.floor(w * 0.86));
+      const height = Math.max(120, Math.min(Math.floor(h * 0.62), Math.floor(width * 0.6)));
+      return { width: Math.min(width, w), height: Math.min(height, h) };
+    }
+    window.VITA_SCAN_VIDEO = VITA_SCAN_VIDEO;
+    window.vitaScanQrbox = vitaScanQrbox;
     function vitaWithTimeout(promise, ms) {
       return Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))]);
     }
@@ -1125,7 +1136,7 @@
         try {
           await vitaWithTimeout(inst.start(
             { facingMode: "environment" },
-            { fps: 10, aspectRatio: 1.0, qrbox: (w, h) => { const side = Math.max(120, Math.floor(Math.min(w, h) * 0.75)); return { width: side, height: Math.floor(side * 0.75) }; } },
+            { fps: 10, qrbox: vitaScanQrbox, videoConstraints: VITA_SCAN_VIDEO },
             onCode, () => {}
           ), 9000);
           if (session !== vitaMedCam.session) { stopVitaMedCamera(); return; }
@@ -1148,7 +1159,7 @@
         return;
       }
       try {
-        vitaMedCam.stream = await vitaWithTimeout(navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }), 10000);
+        vitaMedCam.stream = await vitaWithTimeout(navigator.mediaDevices.getUserMedia({ video: VITA_SCAN_VIDEO, audio: false }), 10000);
         if (session !== vitaMedCam.session) { stopVitaMedCamera(); return; }
         // play() bazı cihazlarda hiç sonuçlanmayabilir: en fazla 3 sn beklenir, okuma döngüsü yine de başlar.
         if (video) { video.srcObject = vitaMedCam.stream; video.muted = true; video.setAttribute("playsinline", "true"); video.classList.remove("hidden"); await vitaWithTimeout(Promise.resolve(video.play()), 3000).catch(() => {}); }

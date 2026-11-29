@@ -106,16 +106,33 @@
     };
   }
 
-  /* Fener (torch): kamera akışı destekliyorsa düğme gösterilir */
+  /* Barkod kamerası araçları (ilaç ve takviye kamerası):
+     - Kamera görüntüsü açılınca bir kez: sürekli odak + sürekli pozlama, destekleniyorsa 1,8× yakınlaştırma.
+       Telefonlar ~10 cm altında netleyemez; yakınlaştırma telefonu uzakta tutup barkodu büyük ve NET görmeyi sağlar.
+     - Fener ve yakınlaştırma (1× / 1,8× / 2,5×) düğmeleri: yalnız kamera destekliyorsa görünür.
+     - 8 sn okunmazsa ipucu: biraz uzaklaştırın / fener / fotoğrafını çekin (galeri düğmesi).
+     Destek yoksa (ör. iPhone Safari odak/yakınlaştırma vermez) hiçbir şey değişmez. */
   function torchTrack(root) {
     var vids = root.querySelectorAll("video");
     for (var i = 0; i < vids.length; i++) {
       var s = vids[i].srcObject;
-      if (s && s.getVideoTracks) { var t = s.getVideoTracks()[0]; if (t) return t; }
+      if (s && s.getVideoTracks) { var t = s.getVideoTracks()[0]; if (t && t.readyState !== "ended") return t; }
     }
     return null;
   }
-  function setupTorch(wrapperId, boxSel) {
+  var tuned = typeof WeakSet === "function" ? new WeakSet() : null;
+  function capsOf(t) { try { return (t && t.getCapabilities && t.getCapabilities()) || {}; } catch (_) { return {}; } }
+  function zoomSteps(c) { if (!c.zoom || !(c.zoom.max >= 1.5)) return []; var max = c.zoom.max, min = c.zoom.min || 1; return [Math.max(min, 1), Math.min(1.8, max), Math.min(2.5, max)].filter(function (z, i, a) { return a.indexOf(z) === i; }); }
+  function tune(t) {
+    if (!t || (tuned && tuned.has(t))) return;
+    if (tuned) tuned.add(t);
+    var c = capsOf(t), adv = [];
+    if (Array.isArray(c.focusMode) && c.focusMode.indexOf("continuous") > -1) adv.push({ focusMode: "continuous" });
+    if (Array.isArray(c.exposureMode) && c.exposureMode.indexOf("continuous") > -1) adv.push({ exposureMode: "continuous" });
+    var z = zoomSteps(c); if (z.length > 1) adv.push({ zoom: z[1] });
+    adv.forEach(function (a) { try { t.applyConstraints({ advanced: [a] }).catch(function () {}); } catch (_) {} });
+  }
+  function setupScannerTools(wrapperId, boxSel, galleryBtnId) {
     var wrap = $(wrapperId); if (!wrap) return;
     var host = wrap.querySelector(boxSel) || wrap;
     var btn = host.querySelector(".vsa-torch");
@@ -131,19 +148,52 @@
         t.applyConstraints({ advanced: [{ torch: on }] }).then(function () { btn.classList.toggle("on", on); }).catch(function () { on = btn.classList.contains("on"); });
       });
     }
+    var zbtn = host.querySelector(".vsa-zoom");
+    if (!zbtn) {
+      zbtn = document.createElement("button");
+      zbtn.type = "button"; zbtn.className = "vsa-zoom hidden"; zbtn.setAttribute("aria-label", "Yakınlaştırmayı değiştir");
+      host.appendChild(zbtn);
+      zbtn.addEventListener("click", function () {
+        var t = torchTrack(wrap); if (!t) return;
+        var steps = zoomSteps(capsOf(t)); if (steps.length < 2) return;
+        var cur = 1; try { cur = (t.getSettings && t.getSettings().zoom) || 1; } catch (_) {}
+        var i = steps.findIndex(function (z) { return Math.abs(z - cur) < 0.05; });
+        var next = steps[(i + 1) % steps.length];
+        t.applyConstraints({ advanced: [{ zoom: next }] }).then(function () { zbtn.textContent = (Math.round(next * 10) / 10).toString().replace(".", ",") + "×"; }).catch(function () {});
+      });
+    }
+    var hint = host.querySelector(".vsa-scan-hint");
+    if (!hint && galleryBtnId) {
+      hint = document.createElement("p"); hint.className = "vsa-scan-hint hidden"; hint.setAttribute("role", "status");
+      hint.innerHTML = '<span>Okunmuyor mu? Telefonu biraz uzaklaştırın (barkod net görünsün), ışığı artırın ya da </span>';
+      var g = document.createElement("button"); g.type = "button"; g.textContent = "barkodun fotoğrafını seçin";
+      g.addEventListener("click", function () { var gb = $(galleryBtnId); if (gb) gb.click(); });
+      hint.appendChild(g); host.appendChild(hint);
+    }
+    var hintTimer = null, lastTrack = null;
     var check = function () {
-      var t = torchTrack(wrap), ok = false;
-      try { ok = !!(t && t.getCapabilities && t.getCapabilities().torch); } catch (_) {}
+      var t = torchTrack(wrap), c = capsOf(t);
+      var torchOk = !!c.torch, zoomOk = zoomSteps(c).length > 1;
+      if (t) tune(t);
       /* Yalnızca durum gerçekten değişirse DOM'a dokun (aksi halde gözlemci sonsuz döngüye girer) */
-      if (btn.classList.contains("hidden") === ok) btn.classList.toggle("hidden", !ok);
-      if (!ok && btn.classList.contains("on")) btn.classList.remove("on");
+      if (btn.classList.contains("hidden") === torchOk) btn.classList.toggle("hidden", !torchOk);
+      if (!torchOk && btn.classList.contains("on")) btn.classList.remove("on");
+      if (zbtn.classList.contains("hidden") === zoomOk) zbtn.classList.toggle("hidden", !zoomOk);
+      if (zoomOk && t !== lastTrack) { var s = 1; try { s = (t.getSettings && t.getSettings().zoom) || zoomSteps(c)[1]; } catch (_) {} zbtn.textContent = (Math.round(s * 10) / 10).toString().replace(".", ",") + "×"; }
+      if (t !== lastTrack) { // yeni kamera açıldı: 8 sn içinde okunmazsa ipucu
+        lastTrack = t; clearTimeout(hintTimer);
+        if (hint && !hint.classList.contains("hidden")) hint.classList.add("hidden");
+        if (t && hint) hintTimer = setTimeout(function () { if (torchTrack(wrap) === t && !wrap.classList.contains("hidden")) hint.classList.remove("hidden"); }, 8000);
+      }
     };
     /* Yalnızca video eklenip çıkarıldığında kontrol et; sınıf değişimlerini izleme */
     new MutationObserver(check).observe(wrap, { childList: true, subtree: true });
     setInterval(function () { if (!wrap.classList.contains("hidden")) check(); }, 1200);
   }
+  function setupTorch(wrapperId, boxSel) { setupScannerTools(wrapperId, boxSel, ""); }
   function init() {
-    setupTorch("addSupCameraViewportWrapper", ".vsa-cam-box");
+    setupScannerTools("addSupCameraViewportWrapper", ".vsa-cam-box", "btnAddSupBarcodeGallery");
+    setupScannerTools("addMedCamera", ".vsa-cam-box", "btnAddMedBarcodeGallery");
     setupTorch("scannerChannelPanelCamera", "#barcodeCameraViewport");
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true }); else init();

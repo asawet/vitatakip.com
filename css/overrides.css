@@ -551,3 +551,9 @@ html[data-theme="dark"] .vtm-skt.is-expired { background: rgba(244,63,94,.16); c
 .vad-tag[data-tone="no"] { background: #ffe4e6; color: #9f1239; }
 html[data-theme="dark"] .vad-tag[data-tone="ok"] { background: rgba(34,197,94,.16); color: #86efac; }
 html[data-theme="dark"] .vad-tag[data-tone="no"] { background: rgba(244,63,94,.16); color: #fda4af; }
+/* Barkod kamerası: yakınlaştırma düğmesi ve "okunmuyor mu?" ipucu (js/add-sup-simple.js setupScannerTools) */
+.vsa-zoom { position: absolute; right: 58px; bottom: 10px; min-width: 52px; height: 40px; padding: 0 10px; border: 0; border-radius: 20px; background: rgba(15,23,42,.7); color: #fff; font-size: 13px; font-weight: 800; cursor: pointer; z-index: 3; }
+.vsa-zoom.hidden { display: none; }
+.vsa-scan-hint { position: absolute; left: 8px; right: 8px; top: 8px; margin: 0; padding: 8px 10px; border-radius: 10px; background: rgba(15,23,42,.85); color: #f8fafc; font-size: 12px; line-height: 1.45; z-index: 3; }
+.vsa-scan-hint.hidden { display: none; }
+.vsa-scan-hint button { border: 0; padding: 0; background: none; color: #5eead4; font: inherit; font-weight: 800; text-decoration: underline; cursor: pointer; }
