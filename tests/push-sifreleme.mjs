@@ -78,6 +78,20 @@ const due3 = dueReminders({ medications: st([{ id: 'med_a', name: 'X', frequency
 log('Dünkü "Aldım" işareti bugünün ilaç hatırlatmasını engellemez', due3.length === 1);
 const due4 = dueReminders(stores, 'Europe/Berlin', now); // Berlin 07:01
 log('Saat dilimi: cihazın saat dilimine göre hesaplanır (Berlin 07:01 → doz yok)', due4.length === 0, String(due4.length));
+// Sabah 09:00 (İstanbul) turu: kontrol tahlili günü ve "kutu bitmek üzere"
+const nine = new Date('2026-11-30T06:00:20Z'), ten = new Date('2026-11-30T07:00:20Z');
+const morning = {
+  recheck: st([{ id: 'rc1', labels: ['D vitamini', 'B12'], due: '2026-11-30' }, { id: 'rc2', labels: ['Ferritin'], due: '2026-12-15' }]),
+  supplements: st([
+    { id: 'a1', groupId: 'g1', name: 'Magnezyum', kalanAdet: 3, gunlukDoz: 1, toplamKutuAdedi: 30, scheduleTime: '08:00' },
+    { id: 'a2', groupId: 'g1', name: 'Magnezyum', kalanAdet: 4, gunlukDoz: 1, toplamKutuAdedi: 30, scheduleTime: '20:00' },
+    { id: 'b1', name: 'D3', kalanAdet: 40, gunlukDoz: 1, toplamKutuAdedi: 60, scheduleTime: '08:00' }]),
+};
+const m9 = dueReminders(morning, 'Europe/Istanbul', nine), m10 = dueReminders(morning, 'Europe/Istanbul', ten);
+const rc = m9.find(d => d.key.startsWith('recheck')), stk = m9.filter(d => d.key.startsWith('stock'));
+log("09:00'da bugünkü kontrol tahlili hatırlatılır; ileri tarihli olan hatırlatılmaz", rc && rc.key === 'recheck|rc1|2026-11-30' && /D vitamini, B12/.test(rc.msg.body) && !m9.some(d => d.key.includes('rc2')), JSON.stringify(rc && rc.msg));
+log('"Kutu bitmek üzere": aynı takviyenin vakitleri birlikte sayılır (7 adet / günde 2 = 3 gün); yeterli olan (40 gün) yok', stk.length === 1 && stk[0].key === 'stock|g1|2026-11-30' && /3 gün yetecek kadar kaldı \(7 adet\)/.test(stk[0].msg.body) && stk[0].msg.tag === 'vita-stock-g1', JSON.stringify(stk.map(d => d.msg.body)));
+log("Sabah turu yalnız 09:00'da (10:00'da gönderilmez)", !m10.some(d => /^(recheck|stock)/.test(d.key)), JSON.stringify(m10.map(d => d.key)));
 console.log(`ÖZET ${results.filter(Boolean).length}/${results.length}`);
 try { fs.unlinkSync(tmp); } catch (_) {}
 if (results.some(r => !r)) process.exitCode = 1;

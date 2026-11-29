@@ -138,6 +138,23 @@ await p.evaluate(() => document.querySelector('[data-patient-id]').click()); awa
 const rpOpen = await p.evaluate(() => document.getElementById('vdpNoteList').textContent);
 log('Doktor: hastadan yanıt — hasta açılınca yazışmada görünür', /Aç karnına mı alayım\?/.test(rpOpen), rpOpen.slice(0, 120));
 
+/* 8) HASTA "doktora notlar"ını günceller → DOKTOR (uygulama açıkken; push: 20261129180000_doktora_not_bildirimi.sql) */
+await p.evaluate(() => navigateToView('view-doctor')); await sleep(300);
+await p.evaluate(() => VitaNotify.tick()); await sleep(600); // doktorun bu cihazdaki ilk not kontrolü (sessiz)
+const setNotes = text => p.evaluate((pt, text) => { const db = window.__db().filter(r => !(r.user_id === pt && r.store === 'notes')); db.push({ user_id: pt, store: 'notes', data: { t: text }, updated_at: new Date().toISOString() }); window.__dbSave(db); }, pelin, text);
+await setNotes('Baş ağrım arttı, ilacı bıraktım.'); await reset();
+await p.evaluate(() => VitaNotify.tick()); await sleep(800);
+const dn = await p.evaluate(() => ({ badge: (document.querySelector('#vdpPatientList .vdp-unread') || {}).textContent || '', nav: (document.querySelector('#drawer-nav-view-doctor .vt-nav-badge') || {}).textContent || '' }));
+const dnS = await seen();
+log('Doktor: hasta "doktora notlar"ını yazdı — hasta listesinde "yeni not", menüde rozet', /yeni not/.test(dn.badge) && dn.nav !== '', JSON.stringify(dn));
+log('Doktor: hasta "doktora notlar"ını yazdı — bildirim kutusu ve sistem bildirimi (içerik gösterilmez)', dnS.toast.some(t => /Hastanızdan yeni not: Pelin Hasta/.test(t) && !/Baş ağrım/.test(t)) && sysOk(dnS), JSON.stringify(dnS));
+await reset(); await setNotes('Baş ağrım arttı, ilacı bıraktım.');
+await p.evaluate(() => VitaNotify.tick()); await sleep(700);
+log('Doktor: aynı metin yeniden eşitlenince yeni bildirim çıkmaz', (await seen()).toast.length === 0 && !sysOk(await seen()));
+await p.evaluate(() => document.querySelector('[data-patient-id]').click()); await sleep(900);
+const dn2 = await p.evaluate(() => ({ badge: (document.querySelector('#vdpPatientList .vdp-unread') || {}).textContent || '', notes: (document.getElementById('vdpDetail') || {}).textContent || '' }));
+log('Doktor: hastayı açınca "yeni not" kalkar; not ayrıntıda görünür', !/yeni not/.test(dn2.badge) && /Baş ağrım arttı/.test(dn2.notes), JSON.stringify({ badge: dn2.badge }));
+
 const ok = rows.filter(r => r.ok).length;
 console.log(`\nÖZET ${ok}/${rows.length} var · ${rows.length - ok} eksik`);
 console.log('Sayfa hataları:', errs.length ? errs.slice(0, 3).join(' | ') : 'yok');

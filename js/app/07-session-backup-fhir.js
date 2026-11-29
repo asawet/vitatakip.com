@@ -536,7 +536,7 @@ function checkMidnightReset(userId) {
         const resource = {
           resourceType: "MedicationStatement", id: statementId, status: "active",
           medicationCodeableConcept: {
-            coding: [{ system: "https://vitatakip.example/CodeSystem/supplement", code: supplementCode, display: supplementName }],
+            coding: [{ system: "https://vitatakip.com.tr/fhir/CodeSystem/supplement", code: supplementCode, display: supplementName }],
             text: `${supplementName}${item.selectedForm ? ` — ${String(item.selectedForm).replace(/_/g, " ")}` : ""}`.slice(0, 180)
           },
           subject: { reference: patientReference, display: patientDisplay },

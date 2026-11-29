@@ -364,7 +364,11 @@ export const fakeCloudPreload = () => {
         };
       }
       return {
-        select() { return { async eq(col, uid) { net(); window.__calls.push(['select']); const me = curUid(); if (uid !== me && !isDoctorOf(me, uid)) return { data: [], error: null }; return { data: window.__db().filter(r => r.user_id === uid && (uid === me || DOCTOR_STORES.includes(r.store))).map(r => ({ store: r.store, data: r.data, updated_at: r.updated_at })), error: null }; } }; },
+        select() { return { eq(col, uid) {
+          // .eq('store', 'notes').in('user_id', [...]) — doktorun hastalarının tek tür kaydı (js/bildirim-merkezi.js)
+          if (col === 'store') return { async in(c2, ids) { net(); const me = curUid(); return { data: window.__db().filter(r => r.store === uid && ids.includes(r.user_id) && (r.user_id === me || (isDoctorOf(me, r.user_id) && DOCTOR_STORES.includes(r.store)))).map(r => ({ user_id: r.user_id, data: r.data, updated_at: r.updated_at })), error: null }; } };
+          return (async () => { net(); window.__calls.push(['select']); const me = curUid(); if (uid !== me && !isDoctorOf(me, uid)) return { data: [], error: null }; return { data: window.__db().filter(r => r.user_id === uid && (uid === me || DOCTOR_STORES.includes(r.store))).map(r => ({ store: r.store, data: r.data, updated_at: r.updated_at })), error: null }; })();
+        } }; },
         upsert(rows) {
           return { async select() {
             net(); window.__calls.push(['upsert', rows.map(r => r.store)]);

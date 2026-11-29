@@ -6,6 +6,7 @@
 //   "test"      → oturum açmış kullanıcının kendi cihazlarına deneme bildirimi (günde en fazla 10).
 //   "event"     → veritabanı tetikleyicisi (x-hook-secret): not, yanıt, istek, onay olayları (supabase/migrations/*bildirim_push.sql)
 //   "reminders" → pg_cron her dakika (x-hook-secret): saati gelen ilaç / takviye dozları; aynı doz aynı gün bir kez.
+//                 Yerel 09:00'da: kontrol tahlili günü ve stoğu ≤ 5 gün kalan takviye ("kutu bitmek üzere").
 //                 "Aldım" işaretli ilaç dozu (med_taken, bugünün tarihi) ve bugün alınmış / atlanmış takviye için gönderilmez.
 // Şifreleme: RFC 8291 (aes128gcm) + RFC 8292 (VAPID, ES256) — yalnız WebCrypto. 404/410 dönen abonelik silinir.
 import { createClient } from "npm:@supabase/supabase-js@2.119.0";
@@ -145,8 +146,30 @@ export function dueReminders(stores: Record<string, { v: any; updated_at: string
     const names = items.map((s) => s.name);
     out.push({ key: `sup|${hm}|${t.day}`, msg: { title: items.length === 1 ? `⏰ ${names[0]} alma zamanı (${hm})` : `⏰ VitaTakip: ${hm} takviye zamanı`, body: `${names.map((n) => `${n} alma zamanı`).join("; ")}.`, tag: `vita-sup-${hm}`, url: "./#view-home" } });
   });
+
+  // Sabah 09:00 (yerel) turu: kontrol tahlili günü ve "kutu bitmek üzere" (istemci: js/kontrol-hatirlatma.js, js/app/12 ve 10)
+  if (inWin(MORNING)) {
+    const rechecks = Array.isArray(stores.recheck?.v) ? stores.recheck.v : [];
+    for (const r of rechecks) {
+      if (!r || r.due !== t.day || !Array.isArray(r.labels) || !r.labels.length) continue;
+      out.push({ key: `recheck|${r.id}|${t.day}`, msg: { title: "Kontrol tahlili zamanı", body: `${r.labels.join(", ")} için planladığınız kontrol ölçümü bugün.`, tag: `vita-recheck-${r.id}`, url: "./#view-labs" } });
+    }
+    const groups = new Map<string, any[]>();
+    for (const s of sups) { if (!s || !s.name) continue; const k = String(s.groupId || s.id || s.name); if (!groups.has(k)) groups.set(k, []); groups.get(k)!.push(s); }
+    groups.forEach((members, k) => {
+      const num = (v: unknown, fb: number) => { const x = Number(v); return Number.isFinite(x) && x >= 0 ? Math.round(x) : fb; };
+      const remaining = members.reduce((n, m) => n + num(m.kalanAdet, Math.max(1, num(m.toplamKutuAdedi, 30))), 0);
+      const daily = Math.max(1, members.reduce((n, m) => n + Math.max(1, num(m.gunlukDoz, 1)), 0));
+      const days = Math.floor(remaining / daily);
+      if (days > LOW_STOCK_DAYS) return;
+      const name = members[0].name;
+      out.push({ key: `stock|${k}|${t.day}`, msg: { title: `📦 ${name} bitmek üzere`, body: `${name}: ${days} gün yetecek kadar kaldı (${remaining} adet). Yeni kutuyu açınca uygulamada “Yeni kutu açtım”a dokunun.`, tag: `vita-stock-${k}`, url: "./#view-home" } });
+    });
+  }
   return out;
 }
+const MORNING = "09:00";
+const LOW_STOCK_DAYS = 5;
 
 async function ensureVapid(admin: any): Promise<Vapid> {
   const r = await admin.rpc("push_keys");
@@ -201,7 +224,7 @@ Deno.serve(async (req: Request) => {
     const ids = [...byUser.keys()]; let sent = 0;
     for (let i = 0; i < ids.length; i += 100) {
       const chunk = ids.slice(i, i + 100);
-      const { data: rows } = await admin.from("user_stores").select("user_id, store, data, updated_at").in("user_id", chunk).in("store", ["medications", "med_taken", "supplements"]);
+      const { data: rows } = await admin.from("user_stores").select("user_id, store, data, updated_at").in("user_id", chunk).in("store", ["medications", "med_taken", "supplements", "recheck"]);
       const per = new Map<string, Record<string, { v: any; updated_at: string }>>();
       for (const r of rows || []) { if (!per.has(r.user_id)) per.set(r.user_id, {}); per.get(r.user_id)![r.store] = { v: r.data?.v, updated_at: r.updated_at }; }
       for (const uid of chunk) {

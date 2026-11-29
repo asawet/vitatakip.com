@@ -1,6 +1,7 @@
 /* VitaTakip — Bildirim merkezi (uygulama açıkken / sekme canlıyken). Bulut hesabında:
    - HASTA: doktordan erişim isteği, yeni doktor notu, doktor yanıtı (verileri js/doktorum.js refresh() verir)
-   - DOKTOR: hastadan yanıt (hasta listesinde ve menüde "yeni" rozeti), hastanın isteği kabul etmesi, hesabın onaylanması
+   - DOKTOR: hastadan yanıt ve hastanın "doktora notlar"ını güncellemesi (hasta listesinde ve menüde "yeni" rozeti),
+     hastanın isteği kabul etmesi, hesabın onaylanması
    - YÖNETİCİ: onay bekleyen doktor (menüde rozet; Yönetici ekranı açıkken kendiliğinden yenilenir)
    Her olay bir kez bildirilir: uygulama içi bildirim kutusu + (Bildirimler açık ve izin verilmişse) telefonun bildirim
    çubuğuna sistem bildirimi. Gösterilenler hesap başına cihazda hatırlanır (vita_notify_*); hesabın bu cihazdaki İLK
@@ -10,6 +11,7 @@
   "use strict";
   var POLL_MS = 60000;
   var drUnread = {};         // doktor: hasta id → okunmamış yanıt sayısı
+  var drNote = {};           // doktor: hasta id → "doktora notlar" değişti (hasta açılınca kalkar)
   var running = false;
 
   function $(id) { return document.getElementById(id); }
@@ -17,6 +19,7 @@
   function profile(u) { return u && VitaCloud.cachedProfile ? VitaCloud.cachedProfile(u) : null; }
   function getJ(k, fb) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch (_) { return fb; } }
   function setJ(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} }
+  function hashText(s) { var h = 2166136261; s = String(s || ""); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + "." + s.length; }
   function excerpt(s) { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > 90 ? s.slice(0, 88) + "…" : s; }
 
   /* Bildir: uygulama içi kutu + sistem bildirimi (izin ve tercih açıksa) */
@@ -64,18 +67,20 @@
   function decorateDoctor() {
     var total = 0;
     Object.keys(drUnread).forEach(function (k) { total += drUnread[k] || 0; });
+    Object.keys(drNote).forEach(function (k) { if (drNote[k]) total += 1; });
     navBadge($("drawer-nav-view-doctor"), total);
     Array.prototype.forEach.call(document.querySelectorAll("#vdpPatientList [data-patient-id]"), function (btn) {
-      var n = drUnread[btn.getAttribute("data-patient-id")] || 0, b = btn.querySelector(".vdp-unread");
-      if (!n) { if (b) b.remove(); return; }
+      var pid = btn.getAttribute("data-patient-id"), n = drUnread[pid] || 0, note = Boolean(drNote[pid]), b = btn.querySelector(".vdp-unread");
+      if (!n && !note) { if (b) b.remove(); return; }
       if (!b) { b = document.createElement("span"); b.className = "vdp-unread"; var chev = btn.querySelector(".fa-chevron-right"); btn.insertBefore(b, chev || null); }
-      b.textContent = n === 1 ? "1 yeni yanıt" : n + " yeni yanıt";
+      b.textContent = [n ? (n === 1 ? "1 yeni yanıt" : n + " yeni yanıt") : "", note ? "yeni not" : ""].filter(Boolean).join(" · ");
     });
   }
   function doctorSeen(pid) {
     var u = uid(); if (!u || !pid) return;
     var seen = getJ(drSeenKey(u), {}); seen[pid] = new Date().toISOString(); setJ(drSeenKey(u), seen);
-    drUnread[pid] = 0; decorateDoctor();
+    var nk = "vita_notify_drnoteunread_" + u, nu = getJ(nk, {}); if (nu[pid]) { delete nu[pid]; setJ(nk, nu); }
+    drUnread[pid] = 0; drNote[pid] = false; decorateDoctor();
   }
   /* Hesap onayı: profil olayında önceki durumla karşılaştırılır (onaysız → onaylı) */
   function doctorVerified(u, p) {
@@ -113,6 +118,29 @@
       if (!seen[pid] || String(r.created_at) > seen[pid]) drUnread[pid] = (drUnread[pid] || 0) + 1;
       items.push({ id: "p" + r.id, title: "Hastanızdan yanıt: " + (names[pid] || "Hasta"), body: excerpt(r.body) });
     });
+    // Hastanın "doktora notlar"ı: içerik değiştiyse (eşitleme aynı metni yeniden yazdıysa değil) "yeni not"
+    var pids = Object.keys(names);
+    if (pids.length) {
+      var nr = await c.from("user_stores").select("user_id, data, updated_at").eq("store", "notes").in("user_id", pids);
+      if (uid() !== u) return;
+      var hk = "vita_notify_drnotes_" + u, nk = "vita_notify_drnoteunread_" + u;
+      var hashes = getJ(hk, null), firstRun = !hashes, unreadNotes = getJ(nk, {});
+      hashes = hashes || {};
+      ((nr && nr.data) || []).forEach(function (r) {
+        var d = r.data || {}, text = typeof d.t === "string" ? d.t : typeof d.v === "string" ? d.v : "";
+        var h = hashText(text.trim());
+        if (firstRun) { hashes[r.user_id] = h; return; } // bu cihazdaki ilk kontrol: var olan notlar sessizce "görüldü"
+        if (hashes[r.user_id] !== h) {
+          hashes[r.user_id] = h;
+          if (text.trim()) {
+            unreadNotes[r.user_id] = true;
+            items.push({ id: "o" + r.user_id + ":" + h, title: "Hastanızdan yeni not: " + (names[r.user_id] || "Hasta"), body: "Doktora notlarını güncelledi. Görmek için hastayı açın." });
+          }
+        }
+      });
+      setJ(hk, hashes); setJ(nk, unreadNotes);
+      drNote = {}; Object.keys(unreadNotes).forEach(function (k) { if (names[k]) drNote[k] = true; });
+    }
     decorateDoctor();
     var list = fresh(u, items);
     announce(list, "{n} yeni bildirim (hastalarınız)", "vita-doctor", "view-doctor");
@@ -146,7 +174,7 @@
     } catch (_) { /* ağ hatası: sonraki turda */ }
     finally { running = false; }
   }
-  function clearBadges() { drUnread = {}; navBadge($("drawer-nav-view-doctor"), 0); navBadge($("drawer-nav-view-admin"), 0); }
+  function clearBadges() { drUnread = {}; drNote = {}; navBadge($("drawer-nav-view-doctor"), 0); navBadge($("drawer-nav-view-admin"), 0); }
 
   document.addEventListener("vita:cloud-session", function () { clearBadges(); setTimeout(tick, 300); });
   document.addEventListener("vita:cloud-profile", function (e) {
