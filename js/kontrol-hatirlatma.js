@@ -1,7 +1,9 @@
 /* VitaTakip — kontrol ölçümü hatırlatması (V3 madde 6).
-   Sunucusuz: hatırlatma yalnızca bu tarayıcıda (localStorage, hesaba özel) tutulur; uygulama açıldığında ve açıkken
-   yarım saatte bir denetlenir. İsteyen kullanıcı tek tıkla telefon takvimine ekleyebilir (.ics dosyası, cihazda üretilir).
-   Takvim dosyasına yalnızca test adları ve tarih yazılır; sonuç değerleri yazılmaz. */
+   Hatırlatma hesaba özel tutulur (vitatakip_recheck_<hesap>; bulut hesabında "recheck" olarak eşitlenir) ve günü gelince
+   uygulama açıkken burada, kapalıyken sunucudan push ile (supabase/functions/bildirim-gonder, yerel 09:00) hatırlatılır.
+   Kart iki yerde gösterilir: NeyimVar? sonuç sayfası (clinical-simple) ve Tahliller ekranının üstü (düşük / yüksek
+   değer kaydedilince; TestSprite TC042 bulgusu: kart yalnız sonuç sayfasındaydı). İsteyen tek tıkla telefon takvimine
+   ekler (.ics, cihazda üretilir). Takvim dosyasına yalnızca test adları ve tarih yazılır; sonuç değerleri yazılmaz. */
 (function () {
   "use strict";
 
@@ -37,25 +39,26 @@
     return list.filter(function (r) { return keys.some(function (k) { return r.keys.indexOf(k) >= 0; }); })[0] || null;
   }
 
-  function cardHtml(m) {
+  function cardHtml(m, suffix) {
+    suffix = suffix || "";
     var rows = candidates(m);
     last.rows = rows;
     if (!rows.length) return "";
     var existing = activeFor(rows.map(function (r) { return r.key; }));
     var names = rows.map(function (r) { return esc(r.name); }).join(", ");
-    var h = '<section class="vs-card vrc" id="vitaRecheckCard"><h3 class="vs-h"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i> Kontrol ölçümü hatırlatması</h3>';
+    var h = '<section class="vs-card vrc" id="vitaRecheckCard' + suffix + '"><h3 class="vs-h"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i> Kontrol ölçümü hatırlatması</h3>';
     if (existing) {
       h += '<p class="vrc-text">Hatırlatıcı kuruldu: <b>' + esc(existing.labels.join(", ")) + '</b> için <b>' + trDate(existing.due) + '</b>.</p>' +
         '<div class="vrc-actions"><button type="button" class="vrc-btn vrc-main" data-vrc="ics" data-id="' + esc(existing.id) + '"><i class="fa-solid fa-calendar-plus" aria-hidden="true"></i> Takvime ekle (.ics)</button>' +
         '<button type="button" class="vrc-btn" data-vrc="cancel" data-id="' + esc(existing.id) + '">Hatırlatıcıyı kaldır</button></div>';
     } else {
       h += '<p class="vrc-text">' + names + ' için kontrol ölçümü genellikle <b>8–12 hafta</b> sonra yapılır. Zamanı hekiminiz belirler; bu süre bir kılavuz eşiği değil, hatırlatma aralığıdır.</p>' +
-        '<div class="vrc-row"><label for="vrcWeeks">Ne zaman?</label><select id="vrcWeeks" data-vrc="weeks">' +
+        '<div class="vrc-row"><label for="vrcWeeks' + suffix + '">Ne zaman?</label><select id="vrcWeeks' + suffix + '" data-vrc="weeks">' +
         WEEKS.map(function (w) { return '<option value="' + w + '"' + (w === DEFAULT_WEEKS ? " selected" : "") + '>' + w + ' hafta sonra — ' + trDate(addWeeks(w)) + '</option>'; }).join("") +
         '</select></div><div class="vrc-actions"><button type="button" class="vrc-btn vrc-main" data-vrc="set"><i class="fa-solid fa-bell" aria-hidden="true"></i> Hatırlatıcı kur</button>' +
         '<button type="button" class="vrc-btn" data-vrc="set-ics"><i class="fa-solid fa-calendar-plus" aria-hidden="true"></i> Kur ve takvime ekle (.ics)</button></div>';
     }
-    h += '<p class="vrc-note"><i class="fa-solid fa-lock" aria-hidden="true"></i> Hatırlatıcı yalnızca bu cihazda tutulur. Takvim dosyasına test adları ve tarih yazılır; sonuç değerleriniz yazılmaz.</p></section>';
+    h += '<p class="vrc-note"><i class="fa-solid fa-lock" aria-hidden="true"></i> Hatırlatıcı hesabınızda saklanır; günü gelince uygulamada, bildirimler açıksa uygulama kapalıyken de sabah 09:00\'da hatırlatılır. Takvim dosyasına yalnız test adları ve tarih yazılır; sonuç değerleriniz yazılmaz.</p></section>';
     return h;
   }
 
@@ -158,9 +161,10 @@
     var b = e.target.closest && e.target.closest("[data-vrc]");
     if (!b || b.tagName === "SELECT") return;
     var a = b.getAttribute("data-vrc"), id = b.getAttribute("data-id");
-    var refresh = function () { var c = document.getElementById("vitaRecheckCard"); if (c && typeof window.renderVitaSimple === "function") window.renderVitaSimple(); };
+    var refresh = function () { var c = document.getElementById("vitaRecheckCard"); if (c && typeof window.renderVitaSimple === "function") window.renderVitaSimple(); renderLabs(); };
     if (a === "set" || a === "set-ics") {
-      var sel = document.getElementById("vrcWeeks");
+      // İki kart aynı anda sayfada olabilir (sonuç sayfası + Tahliller): seçim tıklanan kartın içinden okunur
+      var card = b.closest(".vrc"), sel = card && card.querySelector('[data-vrc="weeks"]');
       var rec = create(sel ? Number(sel.value) : DEFAULT_WEEKS);
       if (!rec) return;
       if (typeof showToast === "function") showToast("Hatırlatıcı kuruldu", rec.labels.join(", ") + " · " + trDate(rec.due), "success");
@@ -176,7 +180,36 @@
     }
   });
 
-  function start() { tick(); setInterval(tick, 30 * 60 * 1000); document.addEventListener("visibilitychange", function () { if (!document.hidden) tick(); }); }
+  /* Tahliller ekranının üstündeki kart: görünüm açılınca, tahlil kaydedilince ve buluttan veri gelince yenilenir */
+  function renderLabs() {
+    var view = document.getElementById("view-labs"); if (!view) return;
+    var host = document.getElementById("vitaRecheckLabs");
+    if (!host) {
+      host = document.createElement("div"); host.id = "vitaRecheckLabs"; host.className = "vrc-labs-host";
+      view.insertBefore(host, view.firstElementChild ? view.firstElementChild.nextSibling : null);
+    }
+    var html = "";
+    try { if (uid() && typeof window.VitaClinicalModel === "function") html = cardHtml(window.VitaClinicalModel(), "Labs"); } catch (_) { html = ""; }
+    host.innerHTML = html;
+    host.classList.toggle("hidden", !html);
+  }
+  function hookLabs() {
+    var view = document.getElementById("view-labs");
+    if (view && window.MutationObserver) {
+      var wasHidden = view.classList.contains("hidden");
+      new MutationObserver(function () { var h = view.classList.contains("hidden"); if (wasHidden && !h) renderLabs(); wasHidden = h; }).observe(view, { attributes: true, attributeFilter: ["class"] });
+    }
+    if (typeof window.saveCurrentLabRecordWithDate === "function" && !window.saveCurrentLabRecordWithDate.__recheck) {
+      var orig = window.saveCurrentLabRecordWithDate;
+      var wrapped = function () { var r = orig.apply(this, arguments); setTimeout(renderLabs, 300); return r; };
+      wrapped.__recheck = true;
+      window.saveCurrentLabRecordWithDate = wrapped;
+      try { saveCurrentLabRecordWithDate = wrapped; } catch (_) { /* yalnız window üzerinde */ }
+    }
+    document.addEventListener("vita:cloud-applied", function () { setTimeout(renderLabs, 300); });
+  }
+
+  function start() { hookLabs(); tick(); setInterval(tick, 30 * 60 * 1000); document.addEventListener("visibilitychange", function () { if (!document.hidden) tick(); }); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { setTimeout(start, 1500); }); else setTimeout(start, 1500);
-  window.VitaRecheck = { cardHtml: cardHtml, buildIcs: buildIcs, load: load, tick: tick, _create: create };
+  window.VitaRecheck = { cardHtml: cardHtml, buildIcs: buildIcs, load: load, tick: tick, renderLabs: renderLabs, _create: create };
 })();

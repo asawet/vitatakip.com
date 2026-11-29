@@ -48,6 +48,8 @@
     var uid = cloudUid();
     var doctor = uid && isDoctorAccount(uid);
     var tabBtn = $("reportTabBtnDoctors"); if (tabBtn) tabBtn.classList.toggle("hidden", Boolean(doctor));
+    // Yan menü kısayolu: yalnız hasta hesabında (TestSprite TC071: Doktorum yalnız Rapor sayfasının içindeydi)
+    var nav = $("drawer-nav-doktorum"); if (nav) nav.classList.toggle("hidden", Boolean(doctor) || !(typeof activeUserId !== "undefined" && activeUserId));
     if (doctor && reportTab === "doctors") setReportTab("report");
     card.classList.toggle("hidden", Boolean(doctor) || !(typeof activeUserId !== "undefined" && activeUserId));
     var local = $("doctorsLocalNote"), body = $("doctorsCloudBody");
@@ -136,6 +138,9 @@
     var rp = $("reportTab-report"), dp = $("reportTab-doctors");
     if (rp) rp.classList.toggle("hidden", reportTab !== "report");
     if (dp) dp.classList.toggle("hidden", reportTab !== "doctors");
+    // "Doktoruma notlarım" kartı rapordaki alanla aynı kaydı gösterir
+    var mi = $("doctorNotesMirror"), src = $("doctorNotesInput");
+    if (mi && src && document.activeElement !== mi) mi.value = src.value;
     if (reportTab === "doctors") refresh();
   }
   function navBadge(host, n) {

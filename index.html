@@ -49,12 +49,12 @@
 <!-- Font Awesome 6 CDN -->
 <link rel="preload" href="./vendor/fontawesome/webfonts/fa-solid-900.woff2" as="font" type="font/woff2" crossorigin=""/><!-- Ö12: giriş ekranında simgeler kare görünmesin (yazı tipi tanımı js/lazy-icon-fonts.js ile gelir) -->
 <!-- build:css -->
-<link rel="stylesheet" href="./css/app.css?v=72c8f05240">
-<script defer src="./js/app.0.js?v=72c8f05240"></script>
-<script defer src="./js/app.1.js?v=72c8f05240"></script>
-<script defer src="./js/app.2.js?v=72c8f05240"></script>
-<script defer src="./js/app.3.js?v=72c8f05240"></script>
-<script defer src="./js/app.4.js?v=72c8f05240"></script>
+<link rel="stylesheet" href="./css/app.css?v=3836c51ad0">
+<script defer src="./js/app.0.js?v=3836c51ad0"></script>
+<script defer src="./js/app.1.js?v=3836c51ad0"></script>
+<script defer src="./js/app.2.js?v=3836c51ad0"></script>
+<script defer src="./js/app.3.js?v=3836c51ad0"></script>
+<script defer src="./js/app.4.js?v=3836c51ad0"></script>
 <!-- /build:css -->
 <!-- Chart.js loads only if a trend chart is needed. -->
 <!-- PDF.js loads only when a user selects a PDF for analysis. -->
@@ -194,6 +194,10 @@
 <button class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-200 hover:text-white hover:bg-navy-800 transition text-left cursor-pointer" id="drawer-nav-view-report" onclick="navigateToView('view-report')" type="button">
 <i class="fa-solid fa-file-waveform text-rose-400 w-5 text-center text-sm"></i>
 <span>Doktora Götürülecek Rapor</span>
+</button>
+<button class="hidden w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-200 hover:text-white hover:bg-navy-800 transition text-left cursor-pointer" id="drawer-nav-doktorum" onclick="if (window.VitaDoctors) VitaDoctors.open(); if (typeof closeDrawer === 'function') closeDrawer();" type="button">
+<i class="fa-solid fa-user-doctor text-teal-400 w-5 text-center text-sm"></i>
+<span>Doktorum</span>
 </button>
 <div class="pt-2.5 mt-2 border-t border-navy-800/90 space-y-1" id="drawerSectionMedsSupps">
 <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-3 py-1">İlaçlar &amp; Takviyeler</div>
@@ -1766,8 +1770,8 @@ Bu belge, hastanın VitaTakip sistemine beyan ettiği demografik veriler, seçil
 </div>
 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 <div>
-<label class="font-bold text-slate-700 block mb-1" for="doctorNotesInput">Hekim Klinik Değerlendirme Notu:</label>
-<textarea class="w-full p-2.5 rounded-lg border border-slate-300 text-xs focus:ring-1 focus:ring-teal-500 focus:outline-none" id="doctorNotesInput" oninput="saveDoctorNotes(this.value)" placeholder="Hekim muayene notları, reçete veya doz ayarlamaları buraya girilebilir..." rows="3"></textarea>
+<label class="font-bold text-slate-700 block mb-1" for="doctorNotesInput">Doktoruma notlarım:</label>
+<textarea class="w-full p-2.5 rounded-lg border border-slate-300 text-xs focus:ring-1 focus:ring-teal-500 focus:outline-none" id="doctorNotesInput" oninput="saveDoctorNotes(this.value); var mi=document.getElementById('doctorNotesMirror'); if (mi) mi.value=this.value;" placeholder="Doktorunuza iletmek istediğiniz notlar: belirtiler, sorular, ilaç değişiklikleri… Erişim izni verdiğiniz doktor da görür." rows="3"></textarea>
 </div>
 <div class="flex flex-col items-center justify-center p-3.5 border border-dashed border-slate-300 rounded-xl text-center bg-slate-50/50">
 <div class="text-[10px] text-slate-500 uppercase font-semibold">Hekim Kaşe / İmza Onayı</div>
@@ -1797,6 +1801,11 @@ Bu belge, hastanın VitaTakip sistemine beyan ettiği demografik veriler, seçil
 <div class="hidden vdr-note" id="doctorsLocalNote" role="note"><i class="fa-solid fa-cloud" aria-hidden="true"></i> Doktorunuzla kayıtlarınızı paylaşmak için bulut hesabı gerekir. Çıkış yapıp giriş ekranından bulut hesabı oluşturabilir, bu cihazdaki verilerinizi ona taşıyabilirsiniz.</div>
 <div class="hidden space-y-3" id="doctorsCloudBody">
 <p class="text-[11px] text-slate-600 leading-relaxed">Doktorunuzun verdiği kodu girerek kayıtlarınızı görmesine izin verebilirsiniz. Doktorunuz <strong>profil, takviye, ilaç, tahlil, belirti</strong> kayıtlarınızı ve <strong>doktora notlarınızı yalnızca okuyabilir</strong>; su takibi ve günlük "aldım" işaretleri görünmez. İzni istediğiniz an geri alabilirsiniz.</p>
+<div class="vdr-mynotes" id="doctorNotesMirrorBox">
+<label class="vdr-sub" for="doctorNotesMirror"><i class="fa-solid fa-comment-medical" aria-hidden="true"></i> Doktoruma notlarım</label>
+<textarea class="vdr-mynotes-input" id="doctorNotesMirror" maxlength="20000" oninput="saveDoctorNotes(this.value); var o=document.getElementById('doctorNotesInput'); if (o) o.value=this.value;" placeholder="Belirtileriniz, sorularınız, ilaç değişiklikleri… Erişim izni verdiğiniz doktorlar görür; değiştirdiğinizde haber alırlar." rows="3"></textarea>
+<p class="vdr-mynotes-hint">Raporunuzdaki "Doktoruma notlarım" alanıyla aynıdır. Doktorunuzun size yazdığı notlar aşağıda görünür.</p>
+</div>
 <div class="hidden vdr-requests" id="doctorRequestsBox" role="region" aria-label="Erişim istekleri">
 <h4 class="vdr-sub"><i class="fa-solid fa-envelope" aria-hidden="true"></i> Erişim istekleri</h4>
 <ul class="vdr-list" id="doctorRequestList"></ul>

@@ -544,6 +544,7 @@
 
   document.addEventListener("click", onClick);
   window.renderVitaSimple = render;
+  window.VitaClinicalModel = function () { return build(); }; // Tahliller'deki kontrol hatırlatıcısı kartı (js/kontrol-hatirlatma.js)
   /* Rapor sayfası (js/report-simple.js) aynı veri modelini kullanır: tek doğruluk kaynağı */
   window.VitaSimpleModel = { build: build, fmt: fmt, CHIP: CHIP, isExam: isExam };
 })();

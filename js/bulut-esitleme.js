@@ -9,7 +9,12 @@
    Okuma yolu:
      Girişte / sekmeye dönünce / internet gelince buluttaki satırlar çekilir. Bulut satırı bu cihazın son eşitlediğinden
      yeniyse ve cihazda bekleyen değişiklik yoksa cihaza yazılır, uygulama verisi yeniden yüklenir.
-     Çakışma (iki tarafta da değişiklik): tür bazında en son değiştiren kazanır.
+     Çakışma (iki tarafta da değişiklik): ÜÇ YÖNLÜ BİRLEŞTİRME (2026-11-29; TestSprite TC028: iki cihaz aynı anda takviye
+     ekleyince biri kayboluyordu). Her tür için son eşitlenen hâl ("taban") cihazda tutulur; taban–cihaz–bulut kayıt
+     kayıt karşılaştırılır: iki tarafta eklenenler korunur, bir tarafta silinip öbüründe dokunulmayan silinir, yalnız bir
+     tarafta değişen alan o taraftan alınır, iki tarafta da değişen AYNI alanda daha yeni değiştiren kazanır. Gönderimden ÖNCE de
+     buluta bakılır (son eşitlemeden beri başka cihaz yazdıysa birleştirilip öyle gönderilir). Birleştirilemeyen değerde
+     (ör. kimliksiz nesne listesi) eski davranış: en son değiştiren kazanır.
 
    VERİ KAYBI KORUMASI: bir cihazda bu hesap için İLK çekme tamamlanmadan hiçbir şey gönderilmez ve ilk çekmede
    bulutta olan tür her zaman kazanır. (Yeni cihazda girişte uygulama boş varsayılanları yazar; bunlar buluttaki
@@ -64,6 +69,65 @@
   function writeQueue(uid, q) { rawSet(queueKey(uid), JSON.stringify(q)); updateStatus(); }
 
   function storeKey(store, uid) { return "vitatakip_" + store + "_" + uid; }
+
+  /* ---------------- Üç yönlü birleştirme ---------------- */
+  // Taban: türün son eşitlenen ham metni (anahtar "vitatakip_bulut_taban_<uuid>" eşitlenen türlerden değildir)
+  function baseKey(uid) { return "vitatakip_bulut_taban_" + uid; }
+  function readBase(uid) { return readJSON(baseKey(uid), {}); }
+  function setBase(uid, store, raw) { var b = readBase(uid); if (raw === null || raw === undefined) delete b[store]; else b[store] = raw; rawSet(baseKey(uid), JSON.stringify(b)); }
+  function parseRaw(raw) { if (raw === null || raw === undefined) return { ok: true, v: undefined }; try { return { ok: true, v: JSON.parse(raw) }; } catch (_) { return { ok: false, v: String(raw) }; } }
+  function same(a, b) { return a === b || JSON.stringify(a) === JSON.stringify(b); }
+  function isObj(x) { return x !== null && typeof x === "object" && !Array.isArray(x); }
+  // Liste öğesinin kimliği: nesnede id, düz değerde değerin kendisi; kimliksiz nesne varsa birleştirilemez
+  function itemKey(x) {
+    if (x !== null && typeof x === "object") return (typeof x.id === "string" || typeof x.id === "number") && x.id !== "" ? "i:" + x.id : null;
+    return "p:" + JSON.stringify(x);
+  }
+  function keyed(arr) {
+    var m = {}, order = [];
+    for (var i = 0; i < arr.length; i++) { var k = itemKey(arr[i]); if (k === null || m[k] !== undefined) return null; m[k] = arr[i]; order.push(k); }
+    return { m: m, order: order };
+  }
+  var NO_MERGE = {};
+  function merge3(b, l, r, preferLocal) {
+    if (same(l, r)) return l;
+    if (same(l, b)) return r;           // yalnız bulutta değişmiş
+    if (same(r, b)) return l;           // yalnız bu cihazda değişmiş
+    if (Array.isArray(l) && Array.isArray(r)) {
+      var B = keyed(Array.isArray(b) ? b : []), L = keyed(l), R = keyed(r);
+      if (!B || !L || !R) return NO_MERGE;
+      var out = [], seen = {};
+      var pick = function (k) {
+        var inB = Object.prototype.hasOwnProperty.call(B.m, k), inL = Object.prototype.hasOwnProperty.call(L.m, k), inR = Object.prototype.hasOwnProperty.call(R.m, k);
+        if (inL && inR) { var v = merge3(inB ? B.m[k] : undefined, L.m[k], R.m[k], preferLocal); return v === NO_MERGE ? (preferLocal ? L.m[k] : R.m[k]) : v; }
+        if (inL) return inB && same(L.m[k], B.m[k]) ? undefined : L.m[k];   // bulutta silinmiş (burada dokunulmamışsa sil)
+        if (inR) return inB && same(R.m[k], B.m[k]) ? undefined : R.m[k];   // burada silinmiş (bulutta dokunulmamışsa sil)
+        return undefined;
+      };
+      R.order.concat(L.order).forEach(function (k) { if (seen[k]) return; seen[k] = true; var v = pick(k); if (v !== undefined) out.push(v); });
+      return out;
+    }
+    if (isObj(l) && isObj(r)) {
+      var bo = isObj(b) ? b : {}, o = {}, ks = {};
+      Object.keys(r).concat(Object.keys(l)).forEach(function (k) { ks[k] = true; });
+      Object.keys(ks).forEach(function (k) {
+        var v = merge3(bo[k], l[k], r[k], preferLocal);
+        if (v === NO_MERGE) v = preferLocal ? l[k] : r[k];   // aynı alan iki tarafta değişmiş: daha yeni olan
+        if (v !== undefined) o[k] = v;
+      });
+      return o;
+    }
+    return NO_MERGE;
+  }
+  /* Ham metinler üzerinde birleştirme; birleştirilemezse null (çağıran eski kuralı uygular) */
+  function mergeRaw(baseRaw, localRaw, remoteRaw, preferLocal) {
+    if (preferLocal === undefined) preferLocal = true;
+    var B = parseRaw(baseRaw), L = parseRaw(localRaw), R = parseRaw(remoteRaw);
+    if (!L.ok || !R.ok || !B.ok) return null; // düz metin (ör. notlar): birleştirilmez
+    var v = merge3(B.v, L.v, R.v, preferLocal);
+    if (v === NO_MERGE) return null;
+    return v === undefined ? null : JSON.stringify(v);
+  }
   function encode(raw) {
     if (raw === null || raw === undefined) return null;
     try { return { v: JSON.parse(raw) }; } catch (_) { return { t: String(raw) }; }
@@ -148,10 +212,27 @@
     flushing = true; setState("syncing");
     try {
       var c = await cloud().getClient();
+      // Son eşitlemeden beri başka cihaz bu türlere yazdıysa önce birleştirilir (üç yönlü; yukarıdaki açıklama)
+      var setStores = stores.filter(function (s) { return q[s].op !== "del" && rawGet(storeKey(s, uid)) !== null; });
+      var remote = {}, mergedApplied = [];
+      if (setStores.length) {
+        var rr = await c.from("user_stores").select("store, data, updated_at").eq("user_id", uid).in("store", setStores);
+        if (rr.error) throw rr.error;
+        (rr.data || []).forEach(function (row) { remote[row.store] = row; });
+        if (activeCloudUid() !== uid) return { ok: false, skipped: true };
+        var base = readBase(uid);
+        setStores.forEach(function (s) {
+          var row = remote[s];
+          if (!row || !(ms(row.updated_at) > ms(meta.syncedAt[s]))) return; // bulutta yeni bir şey yok
+          var local = rawGet(storeKey(s, uid)), remoteRaw = decode(row.data);
+          var merged = mergeRaw(Object.prototype.hasOwnProperty.call(base, s) ? base[s] : null, local, remoteRaw, q[s].at >= ms(row.updated_at));
+          if (merged !== null && merged !== local) { rawSet(storeKey(s, uid), merged); mergedApplied.push(s); }
+        });
+      }
       var snapshot = {}, rows = [], dels = [];
       stores.forEach(function (s) {
         var raw = rawGet(storeKey(s, uid));
-        snapshot[s] = { at: q[s].at, h: raw === null ? "null" : hash(raw) };
+        snapshot[s] = { at: q[s].at, h: raw === null ? "null" : hash(raw), raw: raw };
         if (q[s].op === "del" || raw === null) dels.push(s);
         else rows.push({ user_id: uid, store: s, data: encode(raw) });
       });
@@ -171,9 +252,11 @@
       stores.forEach(function (s) {
         meta.hash[s] = snapshot[s].h;
         meta.syncedAt[s] = stamps[s] || new Date().toISOString();
+        setBase(uid, s, snapshot[s].raw);
         if (q[s] && q[s].at <= snapshot[s].at) delete q[s];
       });
       writeMeta(uid, meta); writeQueue(uid, q);
+      if (mergedApplied.length) reloadAppData(uid, mergedApplied, false, false, true);
       retryDelay = 5000; clearTimeout(retryTimer);
       status.lastSyncAt = Date.now(); status.error = "";
       setState(Object.keys(q).length ? "pending" : "synced");
@@ -216,7 +299,20 @@
         if (first) useRemote = true;                               // ilk çekme: bulut kazanır
         else if (!remoteNewer) useRemote = false;                  // bulutta yeni bir şey yok
         else if (!pending) useRemote = true;                       // yalnız bulutta değişmiş
-        else useRemote = ms(row.updated_at) > pending.at;          // iki tarafta değişmiş: en son değiştiren kazanır
+        else {                                                     // iki tarafta değişmiş: üç yönlü birleştir
+          var bse = readBase(uid), loc = rawGet(storeKey(s, uid)), rem = decode(row.data);
+          var mg = mergeRaw(Object.prototype.hasOwnProperty.call(bse, s) ? bse[s] : null, loc, rem, pending.at >= ms(row.updated_at));
+          if (mg !== null) {
+            if (mg !== loc) { rawSet(storeKey(s, uid), mg); applied.push(s); }
+            meta.hash[s] = rem === null ? "null" : hash(rem);      // bulut hâli; birleşik hâl kuyrukta gönderilecek
+            meta.syncedAt[s] = row.updated_at;
+            setBase(uid, s, rem);
+            q[s] = { op: "set", at: Date.now() };
+            if (mg === rem) delete q[s];
+            return;
+          }
+          useRemote = ms(row.updated_at) > pending.at;             // birleştirilemez: en son değiştiren kazanır
+        }
         if (useRemote) {
           var raw = decode(row.data);
           var key = storeKey(s, uid);
@@ -224,6 +320,7 @@
           if (raw !== null && raw !== cur) { rawSet(key, raw); applied.push(s); }
           meta.hash[s] = raw === null ? "null" : hash(raw);
           meta.syncedAt[s] = row.updated_at;
+          setBase(uid, s, raw);
           delete q[s];
         }
       });
@@ -253,7 +350,7 @@
   });
 
   /* Buluttan gelen veriyle uygulamayı yeniden yükler. IndexedDB yedeği daha eski kalmalı: zaman damgası ilerletilir. */
-  function reloadAppData(uid, applied, first, silent) {
+  function reloadAppData(uid, applied, first, silent, merged) {
     if (activeCloudUid() !== uid) return;
     try {
       if (typeof nextVitaExtendedStamp === "function") rawSet("vitatakip_extended_updated_" + uid, String(nextVitaExtendedStamp(uid)));
@@ -263,8 +360,8 @@
       if (typeof renderAllAppViews === "function") renderAllAppViews();
       if (tab && typeof navigateToView === "function") { try { navigateToView(tab); } catch (_) {} }
       if (!silent && typeof showToast === "function") {
-        showToast(first ? "Bulut verileriniz yüklendi" : "Başka cihazdaki değişiklikler alındı",
-          first ? "Hesabınızdaki kayıtlar bu cihaza getirildi." : "Kayıtlarınız buluttaki en güncel hâle getirildi.", "info");
+        showToast(first ? "Bulut verileriniz yüklendi" : merged ? "Değişiklikler birleştirildi" : "Başka cihazdaki değişiklikler alındı",
+          first ? "Hesabınızdaki kayıtlar bu cihaza getirildi." : merged ? "Başka cihazınızda yapılan değişiklikler bu cihazdakilerle birleştirildi; hiçbiri kaybolmadı." : "Kayıtlarınız buluttaki en güncel hâle getirildi.", "info");
       }
     } catch (e) { console.error("Bulut verisi uygulanırken hata:", e); }
     document.dispatchEvent(new CustomEvent("vita:cloud-applied", { detail: { userId: uid, stores: applied } }));
@@ -320,6 +417,8 @@
   });
   setInterval(updateStatus, 60000); // "x dk önce" yazısı
 
+  // Testler için (birleştirme kuralları; tests/esitleme-birlestirme.mjs)
+  window.VitaSyncMerge = { mergeRaw: mergeRaw };
   install();
   window.VitaSync = {
     STORES: STORES.slice(),

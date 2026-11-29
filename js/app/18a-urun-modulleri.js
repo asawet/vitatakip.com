@@ -762,27 +762,41 @@
                       <span class="vsc-title"><b class="vsc-name ${r.taken ? "line-through text-slate-400" : "text-navy-900"}">${esc(r.med.name)}</b><button type="button" class="vtm-info" aria-label="${esc(r.med.name)}: nasıl kullanılır?" title="Nasıl kullanılır?" onclick="event.preventDefault(); openVitaUsageInfo(this, 'med', ${esc(JSON.stringify(r.med.id))})">!</button></span>
                       <span class="vsc-meta"><i class="fa-regular fa-clock" aria-hidden="true"></i>${esc(r.dose)}${r.med.frequency === "haftada1" ? " · haftalık" : ""}${r.med.frequency === "plan" && r.med.days?.length ? ` · ${esc(vitaMedDaysLabel(r.med.days))}` : ""}${r.med.unit ? ` · ${esc(`${r.med.dose || 1} ${r.med.unit}`)}` : ""}${r.med.aclikDurumu ? `<span class="vsc-hunger vsc-hunger--${/aç karnına/i.test(r.med.aclikDurumu) ? "empty" : (/tok|yemek/i.test(r.med.aclikDurumu) ? "full" : "any")}">${esc(r.med.aclikDurumu)}</span>` : ""}${r.taken ? " · aldım" : ""}${(() => { const x = vitaMedExpiryInfo(r.med); return x ? `<span class="vtm-skt is-${x.state}"${x.state === "ok" ? "" : ` role="note"`}><i class="fa-solid ${x.state === "ok" ? "fa-calendar-check" : "fa-triangle-exclamation"}" aria-hidden="true"></i>${esc(x.text)}</span>` : ""; })()}</span>
                     </label>
+                    <button type="button" class="vsc-edit" title="İlacı düzenle" aria-label="${esc(r.med.name)} düzenle" onclick="openEditVitaMedication(${esc(JSON.stringify(r.med.id))})"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
                     <button type="button" class="vsc-del" title="İlacı listeden çıkar" aria-label="${esc(r.med.name)} listeden çıkar" onclick="confirmRemoveVitaMedication(${esc(JSON.stringify(r.med.id))})"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
                   </div>
                 </div>`;
               }).join("")}
             </div>`).join("")
         : `<div class="vtm-empty">Bugün alınması gereken ilaç yok.</div>`;
-      const prn = meds.filter(m => m.frequency === "gerektiginde").map(m => m.name);
+      // Bugün dozu olmayan ilaçlar (gerektiğinde / başka gün): ad düğmesine dokununca düzenlenir
+      const prn = meds.filter(m => m.frequency === "gerektiginde").map(m => ({ m, label: m.name }));
       const weeklyOther = [
-        ...meds.filter(m => m.frequency === "haftada1" && !getVitaMedicationDoses(m).length).map(m => `${m.name} (${VITA_WEEKDAY_NAMES[m.weekday]})`),
-        ...meds.filter(m => m.frequency === "plan" && m.days?.length && !getVitaMedicationDoses(m).length).map(m => `${m.name} (${vitaMedDaysLabel(m.days)})`)
+        ...meds.filter(m => m.frequency === "haftada1" && !getVitaMedicationDoses(m).length).map(m => ({ m, label: `${m.name} (${VITA_WEEKDAY_NAMES[m.weekday]})` })),
+        ...meds.filter(m => m.frequency === "plan" && m.days?.length && !getVitaMedicationDoses(m).length).map(m => ({ m, label: `${m.name} (${vitaMedDaysLabel(m.days)})` }))
       ];
       const note = document.getElementById("todayMedsNote");
       if (note) {
-        const parts = [];
-        if (prn.length) parts.push(`Gerektiğinde: ${prn.join(", ")}`);
-        if (weeklyOther.length) parts.push(`Haftalık: ${weeklyOther.join(", ")}`);
+        note.textContent = "";
+        const group = (title, items) => {
+          if (!items.length) return;
+          if (note.childNodes.length) note.appendChild(document.createTextNode(" · "));
+          note.appendChild(document.createTextNode(title + ": "));
+          items.forEach((it, i) => {
+            if (i) note.appendChild(document.createTextNode(", "));
+            const b = document.createElement("button");
+            b.type = "button"; b.className = "vtm-note-edit"; b.textContent = it.label;
+            b.setAttribute("aria-label", `${it.m.name}: düzenle`); b.title = "Düzenle";
+            b.addEventListener("click", () => openEditVitaMedication(it.m.id));
+            note.appendChild(b);
+          });
+        };
+        group("Gerektiğinde", prn);
+        group("Haftalık", weeklyOther);
         // Son kullanma tarihi geçen / 30 gün içinde dolan ilaçlar (bugün dozu olmayanlar dahil)
         const expiring = meds.map(m => ({ m, x: vitaMedExpiryInfo(m) })).filter(o => o.x && o.x.state !== "ok");
-        if (expiring.length) parts.push(`⚠ Son kullanma: ${expiring.map(o => `${o.m.name} (${o.x.state === "expired" ? "geçti" : `${o.x.days} gün`})`).join(", ")}`);
-        note.textContent = parts.join(" · ");
-        note.classList.toggle("hidden", !parts.length);
+        if (expiring.length) note.appendChild(document.createTextNode(`${note.childNodes.length ? " · " : ""}⚠ Son kullanma: ${expiring.map(o => `${o.m.name} (${o.x.state === "expired" ? "geçti" : `${o.x.days} gün`})`).join(", ")}`));
+        note.classList.toggle("hidden", !note.childNodes.length);
       }
     }
     window.renderTodayMedications = renderTodayMedications;
@@ -853,9 +867,60 @@
     function vitaMedEl(id) { return document.getElementById(id); }
 
     /* "İlaç Ekle" artık tam ekran sayfa (Takviye Ekle / Tahlillerim gibi): üstte "← Ana Sayfa" ve başlık. */
+    /* İlaç DÜZENLEME: İlaç Ekle sayfası mevcut ilacın bilgileriyle açılır; kaydedince aynı kayıt güncellenir
+       (kimlik ve eklenme tarihi korunur; saati değişen dozun eski "Aldım" işareti silinir). */
+    let vitaMedEditingId = null;
+    function setVitaMedEditMode(med) {
+      vitaMedEditingId = med ? med.id : null;
+      const modal = vitaMedEl("addMedicationModal"); if (!modal) return;
+      const find = vitaMedEl("addMedFindSection"); if (find) find.classList.toggle("hidden", Boolean(med));
+      const title = vitaMedEl("vamTitle"); if (title) title.textContent = med ? "İlacı Düzenle" : "İlaç Ekle";
+      const btn = vitaMedEl("btnCommitAddMedication"), span = btn && btn.querySelector("span");
+      if (span) span.textContent = med ? "Değişiklikleri kaydet" : "Ben bu ilacı kullanıyorum";
+      let banner = vitaMedEl("addMedEditBanner");
+      if (med) {
+        if (!banner) { banner = document.createElement("p"); banner.id = "addMedEditBanner"; banner.className = "vam-edit-banner"; banner.setAttribute("role", "status"); modal.insertBefore(banner, find || modal.firstChild); }
+        banner.textContent = "";
+        const i = document.createElement("i"); i.className = "fa-solid fa-pen"; i.setAttribute("aria-hidden", "true"); banner.appendChild(i);
+        const b = document.createElement("b"); b.textContent = " " + med.name; banner.appendChild(b);
+        banner.appendChild(document.createTextNode(" düzenleniyor. Değiştirip aşağıdaki \"Değişiklikleri kaydet\"e dokunun."));
+        banner.classList.remove("hidden");
+      } else if (banner) banner.classList.add("hidden");
+    }
+    function openEditVitaMedication(id) {
+      const med = findVitaMedication(id);
+      if (!med) return;
+      openAddMedicationModal();
+      const set = (elId, v) => { const e = vitaMedEl(elId); if (e) e.value = v == null ? "" : String(v); };
+      set("addMedName", med.name); set("addMedActive", med.etkenMadde); set("addMedBarcode", med.barcode);
+      set("addMedExpiry", med.skt); set("addMedLot", med.lot);
+      const P = window.VitaMedPage;
+      if (P) {
+        const freq = med.frequency === "gerektiginde" ? "prn" : med.frequency === "haftada1" || (med.frequency === "plan" && med.days?.length) ? "days" : "daily";
+        const days = med.frequency === "haftada1" ? [Number(med.weekday)] : freq === "days" ? med.days.slice() : [1, 2, 3, 4, 5, 6, 0];
+        P.setPlan({ freq, days });
+        if (Array.isArray(med.clocks) && med.clocks.length) P.setClocks(med.clocks);
+        if (med.form) P.setForm(med.form);
+      }
+      set("addMedDose", med.dose || 1);
+      const unit = vitaMedEl("addMedUnit");
+      if (unit && med.unit) { if (![...unit.options].some(o => o.value === med.unit)) { const o = document.createElement("option"); o.value = med.unit; o.textContent = med.unit; unit.appendChild(o); } unit.value = med.unit; }
+      const hunger = vitaMedEl("addMedHunger");
+      if (hunger && med.aclikDurumu) {
+        if (![...hunger.options].some(o => o.value === med.aclikDurumu)) { const o = document.createElement("option"); o.value = med.aclikDurumu; o.textContent = med.aclikDurumu; o.dataset.dynamic = "1"; hunger.appendChild(o); }
+        hunger.value = med.aclikDurumu;
+        if (P) P.markHungerTouched();
+      }
+      if (P) P.refresh();
+      setVitaMedEditMode(med);
+      vitaMedEl("addMedName")?.focus();
+    }
+    window.openEditVitaMedication = openEditVitaMedication;
+
     function openAddMedicationModal(prefill = "") {
       const modal = vitaMedEl("addMedicationModal");
       if (!modal) return;
+      setVitaMedEditMode(null);
       if (window.SoundEffects) SoundEffects.playClick();
       loadVitaCatalog("medication");
       vitaMedLookup = null;
@@ -869,6 +934,7 @@
       if (prefill) { const s = vitaMedEl("addMedSearchInput"); if (s) { s.value = prefill; addMedSearch(prefill); } }
     }
     function closeAddMedicationModal() {
+      setVitaMedEditMode(null);
       stopVitaMedCamera();
       vitaMedEl("addMedicationModal")?.classList.add("hidden");
       // Tam ekran sayfadan Ana Sayfa'ya dönülür.
@@ -1051,6 +1117,34 @@
       const titckItem = vitaTitck ? ((barcode && vitaTitck.byKey.get(barcode)) || vitaTitck.items.find(it => (it._nameFold || vitaFold(it.urunAdi)) === nameFold)) : null;
       const atc = picked?.atc || titckItem?.atc || "";
       const atcLabel = (vitaAtcToClasses(atc, typedActive || picked?.etkenMadde || titckItem?.etkenMadde)[0] || {}).label || "";
+      if (vitaMedEditingId) {
+        const idx = (state.medications || []).findIndex(m => m.id === vitaMedEditingId);
+        const old = idx >= 0 ? state.medications[idx] : null;
+        if (old) {
+          const updated = normalizeVitaMedication({
+            ...old, id: old.id, addedAt: old.addedAt, name, barcode, ...schedule, atc: atc || old.atc || "",
+            skt: String(vitaMedEl("addMedExpiry")?.value || ""), lot: String(vitaMedEl("addMedLot")?.value || ""),
+            etkenMadde: typedActive || old.etkenMadde || "", kategori: old.kategori || sameName?.kategori || atcLabel || "",
+            form: String(vitaMedEl("addMedForm")?.value || "").trim(), dose: Number(vitaMedEl("addMedDose")?.value) || 1,
+            unit: vitaMedEl("addMedUnit")?.value || "", aclikDurumu: String(vitaMedEl("addMedHunger")?.value || "").trim()
+          });
+          if (!updated) return null;
+          state.medications[idx] = updated;
+          // Saati değişen dozların eski "Aldım" işaretleri silinir; ad değiştiyse eski adın reçete kaydı kalkar
+          const taken = readVitaMedTaken(), td = taken.doses[updated.id];
+          if (td) Object.keys(td).forEach(c => { if (!(updated.clocks || []).includes(c)) delete td[c]; });
+          if (vitaFold(old.name) !== vitaFold(updated.name) && state.user && Array.isArray(state.user.prescriptionDrugRecords)) {
+            const lower = old.name.toLocaleLowerCase("tr-TR");
+            state.user.prescriptionDrugRecords = state.user.prescriptionDrugRecords.filter(r => String(r.urunAdi || "").toLocaleLowerCase("tr-TR") !== lower);
+          }
+          syncVitaProfileFromMedications();
+          refreshVitaMedicationViews();
+          closeAddMedicationModal();
+          showToast("İlaç güncellendi", `${updated.name} · ${describeVitaMedicationSchedule(updated)}.`, "success");
+          return updated;
+        }
+        vitaMedEditingId = null; // kayıt bu arada silinmişse yeni ilaç olarak eklenir
+      }
       const med = addVitaMedication({
         name, barcode, ...schedule, atc,
         skt: String(vitaMedEl("addMedExpiry")?.value || ""), lot: String(vitaMedEl("addMedLot")?.value || ""),

@@ -99,9 +99,10 @@ const u2 = await p.evaluate(() => {
   return { topHasNotif: !!top.querySelector('#drawerQuickNotifToggleBtn'), topHasProfile: !!top.querySelector('#drawerUserName') && !!top.querySelector('#drawerBmiBadge'), mid: txt(mid), bot: txt(bot),
     fixed: t0 === t1 && b0 === b1, botInView: bot.getBoundingClientRect().bottom <= innerHeight + 1, noAccordion: !document.querySelector('#appDrawer details, #appDrawer [aria-expanded]'), fabUnder: !!hit && (!!hit.closest('#appDrawer') || !!hit.closest('#drawerBackdrop')) };
 });
-const midExp = ['Sağlık Modülleri', 'Ana Sayfa & Günlük Protokol', 'Tahlillerim & e-Nabız PDF', 'NeyimVar? Belirti değerlendirmesi', 'Klinik Analiz Sonuçları', 'Doktora Götürülecek Rapor', 'İlaçlar & Takviyeler', '+ Takviye Ekle', '+ İlaç Ekle', 'Yönetim & Araçlar'];
+const midExp = ['Sağlık Modülleri', 'Ana Sayfa & Günlük Protokol', 'Tahlillerim & e-Nabız PDF', 'NeyimVar? Belirti değerlendirmesi', 'Klinik Analiz Sonuçları', 'Doktora Götürülecek Rapor', 'Doktorum', 'İlaçlar & Takviyeler', '+ Takviye Ekle', '+ İlaç Ekle', 'Yönetim & Araçlar'];
 log('Sol menü üst sabit alan: bildirim durumu + profil kartı (VKİ, kg/cm)', u2.topHasNotif && u2.topHasProfile, u2);
-log('Sol menü orta alan düz liste, akordeon yok: Sağlık Modülleri → İlaçlar & Takviyeler → Yönetim & Araçlar (Ayarlar, eGFR, Vita Oyunlar)', u2.noAccordion && midExp.every((x, i) => u2.mid[i] && u2.mid[i].toLocaleLowerCase('tr') === x.toLocaleLowerCase('tr')) && /^Ayarlar.*Profil • AI • Yedek/.test(u2.mid[10]) && /eGFR/.test(u2.mid[11]) && /Vita Oyunlar/.test(u2.mid[12]), u2.mid);
+// 2026-11-29: hastalar için "Doktorum" kısayolu (TestSprite TC071)
+log('Sol menü orta alan düz liste, akordeon yok: Sağlık Modülleri → İlaçlar & Takviyeler → Yönetim & Araçlar (Ayarlar, eGFR, Vita Oyunlar)', u2.noAccordion && midExp.every((x, i) => u2.mid[i] && u2.mid[i].toLocaleLowerCase('tr') === x.toLocaleLowerCase('tr')) && /^Ayarlar.*Profil • AI • Yedek/.test(u2.mid[11]) && /eGFR/.test(u2.mid[12]) && /Vita Oyunlar/.test(u2.mid[13]), u2.mid);
 log('Sol menü alt sabit alan: Uygulama Bilgileri & Yardım (Kılavuz, Geri Bildirim, Gizlilik) + Güvenli Çıkış; kaydırınca yerinde kalır', /Uygulama Bilgileri/i.test(u2.bot[0]) && /Kılavuz/.test(u2.bot[1]) && /Geri Bildirim/.test(u2.bot[2]) && /Gizlilik/.test(u2.bot[3]) && /Güvenli Çıkış/.test(u2.bot[4]) && u2.fixed && u2.botInView, u2.bot);
 log('Yan menü açıkken VitaAI düğmesi menü/karartmanın altında kalır', u2.fabUnder, u2);
 await p.evaluate(() => closeAppDrawer()); await sleep(400);
