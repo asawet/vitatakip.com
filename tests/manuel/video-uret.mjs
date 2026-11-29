@@ -69,7 +69,7 @@ const SCRIPTS = {
       act: [[0, `__vv.closeAll(); ${nav('view-clinical-results')}; __vv.top()`], [1200, `__vv.hl('#vsHero')`], [5000, `__vv.unhl(); __vv.tab('Testler')`], [5800, `__vv.open('#vsTests details','Belirtilerinize'); __vv.see('#vsTests','start')`], [6800, `__vv.hl('#vsTests')`], [11000, `__vv.scrollBy(300)`]] },
     { acc: 'ayse', text: "Doktorunuza götürmek için tek sayfalık raporu yazdırabilir ya da PDF olarak kaydedebilirsiniz. Doktorunuza kodla izin verirseniz kayıtlarınızı görür ve size not yazar; izni istediğiniz an geri alırsınız.",
       act: [[0, `__vv.unhl(); ${nav('view-report')}; VitaDoctors.setReportTab('report'); __vv.top()`], [1200, `__vv.hl('#reportTab-report')`], [4500, `__vv.unhl(); __vv.scrollBy(500)`], [6500, `__vv.top(); __vv.tap('#reportTabBtnDoctors'); VitaDoctors.setReportTab('doctors')`], [7800, `__vv.see('#doctorNotesList','center'); __vv.hl('#doctorNotesList')`]] },
-    { acc: 'ayse', text: "VitaTakip tanı koymaz; kararı her zaman hekiminize bırakır. Verileriniz önce kendi cihazınızda kalır, bulut hesabı isteğe bağlıdır. Hemen ücretsiz başlayın.",
+    { acc: 'ayse', text: "VitaTakip tanı koymaz; kararı her zaman hekiminize bırakır. Kayıtlarınız hesabınızda, Avrupa Birliği'ndeki sunucularda saklanır; yalnızca siz ve izin verdiğiniz doktor görebilir. Hemen ücretsiz başlayın.",
       act: [[0, `__vv.unhl(); ${nav('view-home')}; VitaHomeTabs.show(0); __vv.top()`]] }
   ] },
   doktor: { voice: 'tr-TR-AhmetNeural', scenes: [

@@ -192,7 +192,7 @@
     if (code === "email_not_confirmed") return { code: code, message: "E-posta adresiniz henüz doğrulanmamış." };
     if (code === "signup_disabled") return { code: code, message: "Yeni hesap açma şu an kapalı." };
     if (/reserved_domain|Database error saving new user/i.test(msg)) return { code: "reserved_domain", message: "\"@hesap.vitatakip.com.tr\" adresi takma ad hesaplarına ayrılmıştır. Kendi e-posta adresinizi yazın ya da \"@\" olmadan bir takma ad seçin." };
-    if (code === "email_provider_disabled") return { code: code, message: "Bulut hesabıyla giriş şu an kapalı. Lütfen daha sonra tekrar deneyin veya bu cihazda yerel hesap kullanın." };
+    if (code === "email_provider_disabled") return { code: code, message: "Bulut hesabıyla giriş şu an kapalı. Lütfen daha sonra tekrar deneyin." };
     return { code: code || "unknown", message: "İşlem tamamlanamadı. Lütfen tekrar deneyin." };
   }
   function fail(err) { var d = describeError(err); return { ok: false, error: d.message, code: d.code }; }

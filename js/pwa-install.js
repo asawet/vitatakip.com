@@ -79,7 +79,7 @@
   window.addEventListener('appinstalled', () => {
     deferredPrompt = null;
     render();
-    if (typeof showToast === 'function') showToast('Yüklendi', 'VitaTakip artık ana ekranınızda. Verileriniz bu cihazda kalır.', 'success');
+    if (typeof showToast === 'function') showToast('Yüklendi', 'VitaTakip artık ana ekranınızda; internet yokken de açılır. Kayıtlarınız hesabınızla eşitlenir.', 'success');
   });
   if (window.matchMedia) {
     const mq = window.matchMedia('(display-mode: standalone)');

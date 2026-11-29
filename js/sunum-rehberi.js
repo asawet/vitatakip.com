@@ -100,7 +100,7 @@
             "'Doktoruma notlarım': hastanın doktora yazdıkları; doktora bildirim gider."] },
         { title: "Ayarlar ve gizlilik", say: "Bulut hesabı, yedek, bildirimler, tema ve yazı boyutu.",
           go: function () { nav("view-settings"); }, targets: ["#settingsSectionAccount", "#settingsSectionBackup", "#settingsSectionNotifications"], sec: 25,
-          notes: ["Hesapsız kullanım: veri yalnız cihazda. Bulut hesabı: cihazlar arası eşitleme (iki cihazda aynı anda eklenenler birleşir).",
+          notes: ["Hesap gerekli: kayıtlar önce cihaza yazılır (internetsiz de çalışır), hesapla AB'deki (Frankfurt) buluta eşitlenir; telefon ve bilgisayarda aynı kayıtlar (iki cihazda aynı anda eklenenler birleşir).",
             "Takma adla kayıt; şifre unutulursa tek kullanımlık kurtarma kodu. Sunucuda herkes yalnız kendi verisini görür.",
             "Bildirimler açıksa ilaç saati, kutu bitiyor ve kontrol tahlili uygulama kapalıyken de gelir."] },
         { title: "Yönetici paneli", say: "Doktor onayı, kullanıcılar, geri bildirim, hata kayıtları ve barkod denetimi.",

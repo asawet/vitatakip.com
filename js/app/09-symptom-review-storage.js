@@ -1171,7 +1171,9 @@ function checkPendingSymptomReviews() {
       vitaBackupReminderShown = true;
       setTimeout(() => showToast("Yedek almayı unutmayın",
         days === null
-          ? "Verileriniz yalnızca bu cihazda. Cihaz değişirse veya tarayıcı verileri silinirse kaybolur: Ayarlar > Yedek İndir."
+          ? (window.VitaCloud && VitaCloud.isCloudUserId && VitaCloud.isCloudUserId(activeUserId)
+            ? "Kayıtlarınız hesabınızda saklanır. Ek güvence için ara sıra Ayarlar > Yedek İndir ile bir kopya alabilirsiniz."
+            : "Verileriniz yalnızca bu cihazda. Cihaz değişirse veya tarayıcı verileri silinirse kaybolur: Ayarlar > Yedek İndir.")
           : `Son yedeğiniz ${days} gün önce alındı. Ayarlar > Yedek İndir ile güncel bir yedek alın.`, "info"), 2500);
     }
     window.checkVitaStorageSafety = checkVitaStorageSafety;
