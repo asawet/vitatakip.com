@@ -22,3 +22,4 @@ testsprite_tests/
 
 # Güvenlik saldırı testinin geçici hesap bilgileri
 tests/manuel/.guvenlik-durum.json
+tests/manuel/.demo-hesaplar.json
