@@ -156,10 +156,13 @@
     if (title) title.innerHTML = '<i class="fa-solid fa-chart-simple" aria-hidden="true"></i> ' + TITLES[0];
     // Başlık altında sekme geçişi: ← [Vitamin | İlaç] →
     var nav = document.createElement("div");
-    nav.className = "vds-tabs"; nav.setAttribute("role", "tablist");
+    // Oklar sekme grubunun (tablist) dışında: tablist yalnız sekme içerir (WCAG / ARIA; 2026-11-29 axe denetimi)
+    nav.className = "vds-tabs";
     nav.innerHTML = '<button type="button" class="vds-arrow" id="vdsPrev" aria-label="Vitamin göstergelerine geç"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></button>' +
+      '<div class="vds-tablist" role="tablist" aria-label="Gösterge türü">' +
       '<button type="button" role="tab" class="vds-tabdot is-on" data-sum-tab="0" aria-selected="true">Vitamin</button>' +
       '<button type="button" role="tab" class="vds-tabdot" data-sum-tab="1" aria-selected="false">İlaç</button>' +
+      '</div>' +
       '<button type="button" class="vds-arrow" id="vdsNext" aria-label="İlaç göstergelerine geç"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>';
     head.parentNode.insertBefore(nav, head.nextSibling);
     var viewport = document.createElement("div"); viewport.className = "vds-viewport";

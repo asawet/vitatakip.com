@@ -628,3 +628,20 @@ html[data-theme="dark"] .vdr-mynotes-input { background: #0f172a; color: #e2e8f0
 @keyframes vsrPulse { 50% { outline-color: rgba(245, 158, 11, .25); } }
 @media (min-width: 1024px) { .vsr { left: auto; right: 24px; bottom: 56px; width: 380px; } .vsr.is-min { left: 24px; right: auto; bottom: 56px; width: auto; } }
 @media print { .vsr { display: none !important; } }
+
+/* Erişilebilirlik (2026-11-29 axe denetimi, WCAG 2.2 AA) */
+.vita-vh{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.vms-ico.fa-circle-info{color:#2563eb;font-size:15px}
+/* Karşıtlık ≥ 4.5:1 — turkuaz zemin üstü beyaz yazı #0d9488 (3.7) → #0f766e (5.5); açık gri yazılar koyulaştı */
+.vsc-low button,.vpst-next,.vpst-foot .vpst-save{background:#0f766e}
+.vpst-next:hover,.vpst-foot .vpst-save:hover{background:#115e59}
+html:not([data-theme="dark"]) .vsg-count{color:#475569}
+html:not([data-theme="dark"]) .rs-date{color:#64748b}
+html:not([data-theme="dark"]) .vpf-actions b small{color:#64748b}
+.vds-tablist{display:contents}
+html:not([data-theme="dark"]) #dailySummaryPanel .text-amber-600{color:#b45309}
+html:not([data-theme="dark"]) #dailySummaryPanel .text-sky-600{color:#0369a1}
+/* Koyu tema: doktor panelindeki satırlar sabit açık zemin (slate-50) kullanıyordu → yazı okunmuyordu (karşıtlık 1.04) */
+html[data-theme="dark"] .vdp-rows li,html[data-theme="dark"] .vdp-patient-note{background:rgba(148,163,184,.08)}
+html[data-theme="dark"] .vdp-note-del{color:#fda4af}
+html[data-theme="dark"] .vs-okdrawer>summary,html[data-theme="dark"] .rs-sub,html[data-theme="dark"] .vdr-mynotes-hint{color:#94a3b8}

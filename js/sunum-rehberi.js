@@ -270,7 +270,6 @@
     if (!open) {
       var pill = el("button", "vsr-pill"); pill.type = "button";
       pill.appendChild(el("i", "fa-solid " + g.icon)); pill.appendChild(el("span", null, " " + g.label + " " + (idx + 1) + "/" + g.steps.length));
-      pill.setAttribute("aria-label", g.label + " rehberini aç");
       pill.addEventListener("click", function () { open = true; render(); });
       host.appendChild(pill); return;
     }

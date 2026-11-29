@@ -44,7 +44,7 @@
   ].join("\n");
 
   var stripHtml =
-    '<span class="vms-ico" aria-hidden="true">ℹ️</span>' +
+    '<i class="vms-ico fa-solid fa-circle-info" aria-hidden="true"></i>' + // emoji değil: erişilebilir ad görünen yazıyla birebir (WCAG 2.5.3)
     '<span class="vms-txt">Tanı koymaz; karar hekiminizindir.</span>' + // Ö7: dar ekranda da tamamı sığar; ayrıntı çekmecede
     '<span class="vms-arrow" aria-hidden="true">›</span>';
 

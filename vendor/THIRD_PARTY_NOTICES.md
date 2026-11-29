@@ -5,7 +5,7 @@ Sürüm yükseltirken ilgili npm paketinden yeniden kopyalayın ve `sw.js` için
 
 | Klasör | Paket / sürüm | Lisans | Kullanım |
 |---|---|---|---|
-| `fontawesome/` | @fortawesome/fontawesome-free 6.7.2 (yalnızca woff2 yazı tipleri) | Yazı tipleri SIL OFL 1.1 (`LICENSE.txt`) | Simgeler |
+| `fontawesome/` | @fortawesome/fontawesome-free 6.7.2 (yalnızca woff2 yazı tipleri; `fa-solid-900.woff2` uygulamanın kullandığı simgelere indirgenmiş alt kümedir — tam dosya `kaynak/`, yeniden üretim `tools/ikon-alt-kume.py`) | Yazı tipleri SIL OFL 1.1 (`LICENSE.txt`) | Simgeler |
 | `pdfjs/` | pdfjs-dist 3.11.174 | Apache-2.0 | e-Nabız PDF tahlil aktarımı |
 | `chartjs/` | chart.js 4.4.7 | MIT | Tekil trend grafiği |
 | `html5-qrcode/` | html5-qrcode 2.3.8 | Apache-2.0 | Kamerayla barkod/karekod |

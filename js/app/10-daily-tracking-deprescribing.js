@@ -97,7 +97,7 @@
               <i class="fa-solid ${g.icon}"></i>
               <span class="vsg-label">${g.label}</span>
               <span class="vsg-count">${activeItems.filter(i=>i.taken).length}/${activeItems.length}</span>
-              <button type="button" onclick="if(window.SoundEffects) SoundEffects.playClick(); markTimingTaken(${safeJsStringAttribute(g.timing)})" class="vsg-all" title="Bu zaman dilimindeki tüm takviyeleri alındı olarak işaretler" aria-label="${escapeHtmlText(g.label)}: tümünü alındı işaretle"><i class="fa-solid fa-check-double" aria-hidden="true"></i> Tümü alındı</button>
+              <button type="button" onclick="if(window.SoundEffects) SoundEffects.playClick(); markTimingTaken(${safeJsStringAttribute(g.timing)})" class="vsg-all" title="Bu zaman dilimindeki tüm takviyeleri alındı olarak işaretler" aria-label="Tümü alındı: ${escapeHtmlText(g.label)}"><i class="fa-solid fa-check-double" aria-hidden="true"></i> Tümü alındı</button>
             </div>
           `;
 
