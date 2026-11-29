@@ -1,17 +1,17 @@
 /* VitaTakip servis çalışanı — çevrimdışı açılış ve hızlı önbellek.
    Sunucu yoktur; yalnızca bu sitenin kendi dosyaları önbelleğe alınır. Kullanıcı verileri (localStorage/IndexedDB)
    burada tutulmaz. CACHE_VERSION ve CORE_FILES `node tools/build.mjs` ile otomatik güncellenir. */
-const CACHE_VERSION = 'vitatakip-543ec234eb';
+const CACHE_VERSION = 'vitatakip-7d8b2ca02d';
 const CORE_FILES = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./css/app.css?v=543ec234eb",
-  "./js/app.0.js?v=543ec234eb",
-  "./js/app.1.js?v=543ec234eb",
-  "./js/app.2.js?v=543ec234eb",
-  "./js/app.3.js?v=543ec234eb",
-  "./js/app.4.js?v=543ec234eb",
+  "./css/app.css?v=7d8b2ca02d",
+  "./js/app.0.js?v=7d8b2ca02d",
+  "./js/app.1.js?v=7d8b2ca02d",
+  "./js/app.2.js?v=7d8b2ca02d",
+  "./js/app.3.js?v=7d8b2ca02d",
+  "./js/app.4.js?v=7d8b2ca02d",
   "./icons/apple-touch-icon.png",
   "./icons/icon-192.png",
   "./icons/icon-512.png",

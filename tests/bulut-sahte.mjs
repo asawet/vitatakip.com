@@ -2,6 +2,7 @@
    RLS: yalnız kendi satırı). Sayfa betiklerinden önce çalışır (boot({ preload })); VitaCloud tanımlandığı anda kurulur.
    Yardımcılar: window.__db(), __serverWrite(uid, store, value, agoMs), __calls, __netDown, __clockSkew. */
 export const fakeCloudPreload = () => {
+  window.__VITA_ERRLOG_ANY_HOST = true; // js/hata-kaydi.js: yerel adreste de (sahte buluta) gönderir
   const KEY = 'vitatakip-bulut-oturum';
   const J = (k, fb) => { try { return JSON.parse(localStorage.getItem(k)) || fb; } catch (_) { return fb; } };
   const users = J('__fakeUsers', {});
@@ -175,8 +176,24 @@ export const fakeCloudPreload = () => {
           kind: a.p_kind || 'Diğer', area: a.p_area || 'Genel', rating: a.p_rating || null, message: msg.slice(0, 800), app_version: a.p_app_version || '', status: 'new', created_at: new Date().toISOString() });
         saveFbs(all); return { data: { ok: true }, error: null };
       }
+      // İstemci hata kaydı (sunucu: supabase/migrations/20261129160000_hata_kaydi.sql): oturumsuz da çağrılabilir
+      const errs = () => J('__fakeErrors', []); const saveErrs = e => localStorage.setItem('__fakeErrors', JSON.stringify(e));
+      if (name === 'error_report') {
+        const a = args || {}; const all = errs(); let n = 0;
+        (Array.isArray(a.p_items) ? a.p_items : []).slice(0, 10).forEach(it => {
+          const msg = String(it.message || '').slice(0, 400); if (msg.length < 2) return; const src = String(it.source || '');
+          let e = all.find(x => x.message === msg && x.source === src);
+          if (!e) { e = { id: crypto.randomUUID(), kind: it.kind === 'rejection' ? 'rejection' : 'error', message: msg, source: src, stack: it.stack || '', count: 0, people: [], status: 'open', reopened: false, first_at: new Date().toISOString() }; all.push(e); }
+          e.count += Math.max(1, Math.min(50, Number(it.count) || 1)); e.last_at = new Date().toISOString(); e.app_version = a.p_version || ''; e.last_device = a.p_device || ''; e.last_page = it.page || '';
+          if (e.status === 'fixed') { e.status = 'open'; e.reopened = true; }
+          const who = uid || ('cihaz:' + (a.p_client || '')); if (!e.people.includes(who)) e.people.push(who); n++;
+        });
+        saveErrs(all); (window.__errorReports = window.__errorReports || []).push(a); return { data: n, error: null };
+      }
       if (name.startsWith('admin_')) {
         if (!(window.__admins || []).includes(uid)) return { data: null, error: { code: '42501', message: 'Bu işlem yalnız yöneticiler içindir.' } };
+        if (name === 'admin_errors_list') return { data: errs().map(e => ({ ...e, people: e.people.length })).sort((a, b) => Number(b.status === 'open') - Number(a.status === 'open') || b.last_at.localeCompare(a.last_at)), error: null };
+        if (name === 'admin_errors_set_status') { const a = args || {}; const all = errs(); const e = all.find(x => x.id === a.p_id); if (!e || !['open', 'fixed', 'ignored'].includes(a.p_status)) return { data: false, error: null }; e.status = a.p_status; if (a.p_status !== 'open') e.reopened = false; saveErrs(all); return { data: true, error: null }; }
         if (name === 'admin_feedback_list') { const st = (args || {}).p_status; return { data: fbs().filter(f => !st || f.status === st).map(({ user_id, ...f }) => f).sort((a, b) => Number(b.status === 'new') - Number(a.status === 'new') || b.created_at.localeCompare(a.created_at)), error: null }; }
         if (name === 'admin_feedback_set_status') { const a = args || {}; const all = fbs(); const f = all.find(x => x.id === a.p_id); if (!f || !['new', 'read', 'done'].includes(a.p_status)) return { data: false, error: null }; f.status = a.p_status; saveFbs(all); return { data: true, error: null }; }
         if (name === 'admin_feedback_delete') {
@@ -219,7 +236,7 @@ export const fakeCloudPreload = () => {
           username_accounts: all.filter(x => /@hesap\./.test(x.email)).length, no_recovery_code: all.filter(x => /@hesap\./.test(x.email) && !rec[x.id]).length,
           new_7d: all.length, new_30d: all.length, active_7d: all.length, links_active: links.filter(l => l.status === 'active').length,
           requests_pending: J('__fakeRequests', []).filter(r => r.status === 'pending').length, notes_total: J('__fakeNotes', []).length,
-          cloud_users: new Set(db.map(r => r.user_id)).size, cloud_bytes: db.reduce((n, r) => n + JSON.stringify(r.data).length, 0), ai_today: 0, ai_users_today: 0, feedback_new: J('__fakeFeedback', []).filter(f => f.status === 'new').length, feedback_total: J('__fakeFeedback', []).length }, error: null };
+          cloud_users: new Set(db.map(r => r.user_id)).size, cloud_bytes: db.reduce((n, r) => n + JSON.stringify(r.data).length, 0), ai_today: 0, ai_users_today: 0, feedback_new: J('__fakeFeedback', []).filter(f => f.status === 'new').length, feedback_total: J('__fakeFeedback', []).length, errors_open: J('__fakeErrors', []).filter(e => e.status === 'open').length }, error: null };
         if (name === 'admin_list_users') return { data: all.map(x => ({ id: x.id, full_name: x.meta.full_name || '', login: loginOf(x), account_type: isDoc(x) ? 'doctor' : 'patient',
           is_admin: (window.__admins || []).includes(x.id), doctor_code: x.doctorCode || null, doctor_verified: doctorVerified(x.id), created_at: x.createdAt, last_sign_in_at: x.lastSignIn,
           store_count: db.filter(r => r.user_id === x.id).length, data_bytes: db.filter(r => r.user_id === x.id).reduce((n, r) => n + JSON.stringify(r.data).length, 0),

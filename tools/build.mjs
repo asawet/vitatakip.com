@@ -35,7 +35,7 @@ const JS = [
 
 /* Erken paket (app.0.js): öteki paketlerden ÖNCE ve bağımsız çalışır — ilk açılıştaki yasal onay kartı 1,4 MB JS'yi
    beklemeden çizilir (Lighthouse LCP). Bu dosyalar başka dosyaların genel adlarına yalnız tıklama anında (typeof ile) bakar. */
-const EARLY = ['js/legal-onboarding.js'];
+const EARLY = ['js/hata-kaydi.js', 'js/legal-onboarding.js']; // hata kaydı ilk: açılıştaki hatalar da yakalanır
 
 const banner = f =>`\n/* ===== ${f} ===== */\n`;
 /* Yazı boyutu ayarı (Ayarlar > Yazı ve simge boyutu, js/boyut-ayari.js): px/rem cinsinden her yazı boyutu ve satır yüksekliği

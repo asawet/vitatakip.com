@@ -45,6 +45,7 @@
   var stats = null, doctors = [], users = [], flags = [];
   var armedBarcode = null; // barkod önerisi kaldırma: ikinci dokunuş bekleyen
   var feedback = [], fbFilter = "open", armedFeedback = null; // geri bildirimler (admin_feedback_list)
+  var appErrors = [], errFilter = "open"; // istemci hataları (admin_errors_list; js/hata-kaydi.js)
   var filter = "pending", query = "";
   var ufilter = "all", uquery = "";
   var armed = null;        // doktor onayı: ikinci dokunuş bekleyen
@@ -80,7 +81,7 @@
       var on = b.getAttribute("data-admin-tab") === t;
       b.classList.toggle("is-active", on); b.setAttribute("aria-selected", on ? "true" : "false");
     });
-    ["overview", "users", "doctors", "barcodes", "feedback", "audit", "guide"].forEach(function (k) { show($("vadTab-" + k), k === t); });
+    ["overview", "users", "doctors", "barcodes", "feedback", "errors", "audit", "guide"].forEach(function (k) { show($("vadTab-" + k), k === t); });
   }
 
   /* ---------------- Veri ---------------- */
@@ -91,7 +92,7 @@
     var btn = $("vadRefreshBtn"); if (btn) btn.disabled = true;
     try {
       var c = await VitaCloud.getClient();
-      var res = await Promise.all([c.rpc("admin_stats"), c.rpc("admin_list_doctors"), c.rpc("admin_list_users"), c.rpc("admin_audit_recent", { p_limit: 40 }), c.rpc("admin_barcode_flags", { p_limit: 100 }), c.rpc("admin_feedback_list", { p_status: null, p_limit: 300 })]);
+      var res = await Promise.all([c.rpc("admin_stats"), c.rpc("admin_list_doctors"), c.rpc("admin_list_users"), c.rpc("admin_audit_recent", { p_limit: 40 }), c.rpc("admin_barcode_flags", { p_limit: 100 }), c.rpc("admin_feedback_list", { p_status: null, p_limit: 300 }), c.rpc("admin_errors_list", { p_limit: 300 })]);
       if (res.some(function (r) { return denied(r.error); })) {
         stats = null; doctors = []; users = [];
         setMsg("vadMsg", "Bu ekran yalnız yöneticiler içindir.", "error");
@@ -102,6 +103,7 @@
         renderAudit(!res[3].error && Array.isArray(res[3].data) ? res[3].data : []);
         if (!res[4].error) flags = Array.isArray(res[4].data) ? res[4].data : [];
         if (!res[5].error) feedback = Array.isArray(res[5].data) ? res[5].data : [];
+        if (!res[6].error) appErrors = Array.isArray(res[6].data) ? res[6].data : [];
         if (res.some(function (r) { return r.error; })) setMsg("vadMsg", "Bazı bilgiler alınamadı. İnternet bağlantınızı kontrol edip Yenile'ye dokunun.", "error");
         else if (!keepMsg) setMsg("vadMsg", "");
         var up = $("vadUpdatedAt"); if (up) up.textContent = "Son yenileme: " + new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
@@ -114,7 +116,7 @@
     }
     renderAll();
   }
-  function renderAll() { renderOverview(); renderDoctors(); renderUsers(); renderBarcodes(); renderFeedback(); }
+  function renderAll() { renderOverview(); renderDoctors(); renderUsers(); renderBarcodes(); renderFeedback(); renderErrors(); }
 
   /* ---------------- Özet ---------------- */
   function renderOverview() {
@@ -126,6 +128,8 @@
     if (s.doctors_pending > 0) items.push(["fa-user-doctor", s.doctors_pending + " doktor onay bekliyor", "Kimliklerini doğrulayıp Doktorlar sekmesinden onaylayın.", "doctors"]);
     if (s.no_recovery_code > 0) items.push(["fa-shield-halved", s.no_recovery_code + " takma ad hesabında kurtarma kodu yok", "Bu kullanıcılar şifrelerini unutursa hesaplarına dönemez; Ayarlar > Veriler ve yedek'ten kod oluşturabilirler.", "users"]);
     var fbNew = feedback.filter(function (f) { return f.status === "new"; }).length;
+    var errOpen = appErrors.filter(function (x) { return x.status === "open"; });
+    if (errOpen.length) items.push(["fa-triangle-exclamation", errOpen.length + " açık uygulama hatası", errOpen.reduce(function (n, x) { return n + (x.people || 0); }, 0) + " kişide görüldü. Hatalar sekmesinden ayrıntıya bakın.", "errors"]);
     if (fbNew) items.push(["fa-comment-dots", fbNew + " yeni geri bildirim", "Kullanıcıların uygulama içinden gönderdiği öneri ve hata bildirimleri.", "feedback"]);
     if (flags.length) items.push(["fa-barcode", flags.length + " barkod önerisi denetim bekliyor", "Aynı barkoda farklı ad girilmiş ya da \"yanlış\" bildirimi almış takviye barkodları.", "barcodes"]);
     if (s.ai_today >= 80) items.push(["fa-robot", "Yapay zekâ günlük kotası doluyor (" + s.ai_today + " / 100)", "Kota dolunca kullanıcılar yerel motora geçer; yarın sıfırlanır.", null]);
@@ -390,6 +394,59 @@
       ul.appendChild(li);
     });
   }
+  /* ---------------- Uygulama hataları (supabase/migrations/20261129160000_hata_kaydi.sql) ----------------
+     Hata metni kullanıcının cihazından gelir: YALNIZ textContent. */
+  var ERR_STATUS = { open: ["Açık", "no"], fixed: ["Düzeltildi", "ok"], ignored: ["Yoksayıldı", null] };
+  function renderErrors() {
+    var ul = $("vadErrorList"), badge = $("vadTabBadgeErrors");
+    var open = appErrors.filter(function (x) { return x.status === "open"; }).length;
+    if (badge) { badge.textContent = open ? String(open) : ""; show(badge, open > 0); }
+    Array.prototype.forEach.call(document.querySelectorAll("[data-admin-errfilter]"), function (b) {
+      var on = b.getAttribute("data-admin-errfilter") === errFilter; b.classList.toggle("is-on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    if (!ul) return;
+    ul.textContent = "";
+    var list = appErrors.filter(function (x) { return errFilter === "all" || x.status === "open"; });
+    if (!list.length) { ul.appendChild(el("li", "vad-empty", errFilter === "all" ? "Henüz hata kaydı yok." : "Açık hata yok.")); return; }
+    list.forEach(function (x) {
+      var li = el("li", "vad-card vad-err" + (x.status === "open" ? " is-open" : ""));
+      var head = el("div", "vad-card-head");
+      var who = el("div", "vad-who");
+      who.appendChild(el("strong", "vad-name vad-err-msg", x.message || "—"));
+      who.appendChild(el("span", "vad-code", (x.source || "kaynak bilinmiyor") + (x.kind === "rejection" ? " · Promise" : "")));
+      head.appendChild(who);
+      var st = ERR_STATUS[x.status] || ERR_STATUS.open;
+      var stb = el("span", "vad-tag", st[0]); if (st[1]) stb.setAttribute("data-tone", st[1]); head.appendChild(stb);
+      li.appendChild(head);
+      var tags = el("div", "vad-actions");
+      var tag = function (t, tone) { var s = el("span", "vad-tag", t); if (tone) s.setAttribute("data-tone", tone); tags.appendChild(s); };
+      tag(x.count + " kez · " + (x.people || 0) + " kişi");
+      if (x.reopened) tag("Düzeltildikten sonra yeniden görüldü", "wait");
+      if (x.last_device) tag(x.last_device);
+      if (x.last_page) tag("Ekran: " + x.last_page);
+      if (x.app_version) tag("Sürüm " + x.app_version);
+      li.appendChild(tags);
+      li.appendChild(el("p", "vad-err-time", "İlk: " + fmtDate(x.first_at, true) + " · Son: " + fmtDate(x.last_at, true)));
+      if (x.stack) { var d = el("details", "vad-err-stack"); d.appendChild(el("summary", null, "Yığın izi")); d.appendChild(el("pre", null, x.stack)); li.appendChild(d); }
+      var acts = el("div", "vad-actions");
+      var act = function (label, val, cls) { var b = el("button", "vad-btn" + (cls ? " " + cls : ""), label); b.type = "button"; b.setAttribute("data-admin-err", x.id + "|" + val); acts.appendChild(b); };
+      if (x.status === "open") { act("Düzeltildi", "fixed", "vad-btn-ok"); act("Yoksay", "ignored"); } else act("Yeniden aç", "open");
+      li.appendChild(acts);
+      ul.appendChild(li);
+    });
+  }
+  async function errorAction(spec) {
+    var i = spec.lastIndexOf("|"), id = spec.slice(0, i), val = spec.slice(i + 1);
+    try {
+      var c = await VitaCloud.getClient();
+      var r = await c.rpc("admin_errors_set_status", { p_id: id, p_status: val });
+      var ok = r && r.data === true;
+      if (ok) appErrors.forEach(function (x) { if (x.id === id) { x.status = val; if (val !== "open") x.reopened = false; } });
+      setMsg("vadErrorMsg", ok ? (val === "fixed" ? "Düzeltildi olarak işaretlendi; yeniden görülürse açılır." : "Güncellendi.") : "İşlem yapılamadı.", ok ? "ok" : "error");
+    } catch (_) { setMsg("vadErrorMsg", "İşlem yapılamadı. İnternet bağlantınızı kontrol edin.", "error"); }
+    renderErrors(); renderOverview();
+  }
+
   async function feedbackAction(spec) {
     var i = spec.lastIndexOf("|"), id = spec.slice(0, i), val = spec.slice(i + 1);
     if (val === "delete" && armedFeedback !== id) { armedFeedback = id; renderFeedback(); setTimeout(function () { if (armedFeedback === id) { armedFeedback = null; renderFeedback(); } }, 4000); return; }
@@ -476,6 +533,8 @@
     if (t.closest("[data-admin-delete-cancel]")) { deleting = null; renderUsers(); return; }
     var bc = t.closest("[data-admin-barcode]"); if (bc) { removeBarcode(bc.getAttribute("data-admin-barcode")); return; }
     var fb = t.closest("[data-admin-fb]"); if (fb) { feedbackAction(fb.getAttribute("data-admin-fb")); return; }
+    var er = t.closest("[data-admin-err]"); if (er) { errorAction(er.getAttribute("data-admin-err")); return; }
+    var ef = t.closest("[data-admin-errfilter]"); if (ef) { errFilter = ef.getAttribute("data-admin-errfilter"); renderErrors(); return; }
     var ff = t.closest("[data-admin-fbfilter]"); if (ff) { fbFilter = ff.getAttribute("data-admin-fbfilter"); armedFeedback = null; renderFeedback(); return; }
     if (t.closest("#vadRefreshBtn")) { load(false); }
   });
