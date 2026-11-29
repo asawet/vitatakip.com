@@ -630,7 +630,9 @@
           const ctl = await window.VitaLiveScan.start(videoEl, (text) => {
             if (done || addSupMediaStream !== myStream.s) return; // kapatıldıktan sonra gelen gecikmeli okuma
             const key = acceptAddSupScan(text);
-            if (key) { done = true; handleAddSupBarcodeDecoded(key); }
+            if (key) { done = true; handleAddSupBarcodeDecoded(key); return; }
+            const hint = typeof window.vitaNotProductCodeHint === "function" ? window.vitaNotProductCodeHint(text) : "";
+            if (hint && statusEl) statusEl.textContent = hint;
           });
           if (addSupMediaStream !== myStream.s) { if (ctl) ctl.stop(); return; }
           if (ctl) {

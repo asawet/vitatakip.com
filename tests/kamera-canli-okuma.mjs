@@ -102,6 +102,17 @@ const dbl = await p.evaluate(async () => {
 log('Tek karede görülen çizgili barkod (yanlış okuma) elenir; iki karede aynı okunan kabul edilir', dbl.a.length >= 1 && dbl.a.every(t => t === '8699569350040'), JSON.stringify(dbl.a));
 log('Karekod (DataMatrix) tek okumada kabul edilir', dbl.b.length >= 1, JSON.stringify(dbl.b).slice(0, 80));
 
+/* 2. cihaz videosundan (2026-11-29): önek metni, ürün barkodu olmayan karekod, krem formu */
+const v2 = await p.evaluate(async () => {
+  const g = guessVitaManufacturer('supplement', '8683735224013');
+  const url = vitaNotProductCodeHint('https://www.ornekmarka.com.tr/urun'), gs1 = vitaNotProductCodeHint('0108699569350040172801311021A5'), ean = vitaNotProductCodeHint('8699569350041');
+  openAddMedicationModal(); await lookupAddMedBarcode('8699569350040'); await new Promise(r => setTimeout(r, 400));
+  return { g: g && g.text, url, gs1, ean, name: addMedName.value, form: document.getElementById('addMedForm').value, unit: document.getElementById('addMedUnit').value, chip: !!document.querySelector('#vamForms [data-medform="Krem"].is-on') };
+});
+log('868 önekli barkodda metin "868 ile başlıyor" der (869 sabit değil)', /^Barkod 868 ile başlıyor/.test(v2.g || ''), v2.g);
+log('Web adresi karekodu okunursa "ürün barkodu değil" denir; ilaç karekodu ve EAN için bu uyarı çıkmaz', /web adresi/.test(v2.url) && !v2.gs1 && !v2.ean, JSON.stringify({ url: v2.url, gs1: v2.gs1, ean: v2.ean }));
+log('Travazol krem barkodla tanınınca form "Krem", birim "uygulama" olur', /Travazol/.test(v2.name) && v2.form === 'Krem' && v2.unit === 'uygulama' && v2.chip, JSON.stringify(v2).slice(0, 200));
+
 log('Sayfa hatası yok', errs.length === 0, errs.slice(0, 3).join(' | '));
 console.log(`ÖZET ${results.filter(Boolean).length}/${results.length}`);
 await b.close();

@@ -8,7 +8,7 @@
   var DEFAULT_CLOCK = { "Sabah": "09:00", "Öğle": "13:00", "Akşam": "20:00", "Gece": "22:30" };
   var ALL_DAYS = [1, 2, 3, 4, 5, 6, 0];
   var DAY_SHORT = { 0: "Paz", 1: "Pzt", 2: "Sal", 3: "Çar", 4: "Per", 5: "Cum", 6: "Cmt" };
-  var MED_FORMS = ["Tablet", "Film Tablet", "Kapsül", "Şurup", "Damla", "Sprey", "Saşe", "Enjeksiyon"];
+  var MED_FORMS = ["Tablet", "Film Tablet", "Kapsül", "Şurup", "Damla", "Sprey", "Saşe", "Krem", "Merhem", "Jel", "Enjeksiyon"];
   var st = { freq: "daily", days: new Set(ALL_DAYS), vakits: { "Sabah": DEFAULT_CLOCK["Sabah"] }, hungerTouched: false };
 
   function $(id) { return document.getElementById(id); }
@@ -26,12 +26,13 @@
     if (/surup|suspansiyon|solusyon|\bml\b/.test(f)) return "mL";
     if (/enjeksiyon|igne|ampul|kalem|flakon/.test(f)) return "doz";
     if (/kapsul/.test(f)) return "kapsül";
+    if (/krem|merhem|pomad|\bjel\b|losyon/.test(f)) return "uygulama";
     return "tablet";
   }
   /* İlaç adından form tahmini (ör. "Parol 500 mg Tablet" → Tablet) */
   function formFromName(name) {
     var f = fold(name);
-    var hit = [["film tablet", "Film Tablet"], ["efervesan", "Efervesan Tablet"], ["tablet", "Tablet"], ["kapsul", "Kapsül"], ["surup", "Şurup"], ["suspansiyon", "Şurup"], ["damla", "Damla"], ["sprey", "Sprey"], ["inhaler", "Sprey"], ["sase", "Saşe"], ["ampul", "Enjeksiyon"], ["enjeksiyon", "Enjeksiyon"], ["kalem", "Enjeksiyon"]];
+    var hit = [["film tablet", "Film Tablet"], ["efervesan", "Efervesan Tablet"], ["tablet", "Tablet"], ["kapsul", "Kapsül"], ["surup", "Şurup"], ["suspansiyon", "Şurup"], ["damla", "Damla"], ["sprey", "Sprey"], ["inhaler", "Sprey"], ["sase", "Saşe"], ["ampul", "Enjeksiyon"], ["enjeksiyon", "Enjeksiyon"], ["kalem", "Enjeksiyon"], ["krem", "Krem"], ["merhem", "Merhem"], ["pomad", "Merhem"], [" jel", "Jel"]];
     for (var i = 0; i < hit.length; i++) if (f.indexOf(hit[i][0]) > -1) return hit[i][1];
     return "";
   }

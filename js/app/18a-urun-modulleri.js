@@ -351,7 +351,7 @@
         turkish, prefix, brand,
         text: brand
           ? `Bu barkodun firma kodu (${prefix}) daha önce ${brand} ürünlerinde görüldü; muhtemel üretici: ${brand}.`
-          : "Barkod 869 ile başlıyor: GS1 Türkiye'de kayıtlı bir firmanın ürünü. Firma bu cihazdaki listelerden belirlenemedi."
+          : `Barkod ${code.slice(0, 3)} ile başlıyor: GS1 Türkiye'de kayıtlı bir firmanın ürünü. Firma bu cihazdaki listelerden belirlenemedi.`
       };
     }
     window.guessVitaManufacturer = guessVitaManufacturer;
@@ -1140,6 +1140,14 @@
       return back;
     }
     window.vitaOpenScanCamera = vitaOpenScanCamera;
+    /* Okunan kod ürün barkodu değilse (ör. ambalajdaki karekod bir web adresi) kullanıcıya söylenir; tarama sürer */
+    function vitaNotProductCodeHint(text) {
+      const t = String(text || "").trim();
+      if (/^(https?:\/\/|www\.)/i.test(t) || /^[a-z0-9-]+\.(com|net|org|com\.tr|tr)(\/|$)/i.test(t)) return "Bu karekod bir web adresi, ürün barkodu değil. Kutudaki çizgili barkodu (ya da ilaç karekodunu) okutun.";
+      if (t && !/^\d+$/.test(t) && t.length > 3 && !/^\u001d|^\]d2|^01\d{14}/.test(t)) return "Bu kod ürün barkodu değil. Kutudaki çizgili barkodu okutun.";
+      return "";
+    }
+    window.vitaNotProductCodeHint = vitaNotProductCodeHint;
 
     /* Canlı barkod okuyucu (ilaç ve takviye kamerası birincil yol). html5-qrcode okuma alanını EKRANDAKİ boyuta (~330 px)
        küçültüp çözüyordu: kamera 1920×1080 verse de EAN çizgileri birbirine karışıyor, barkod ekranın yarısını
@@ -1226,7 +1234,7 @@
       const onCode = text => {
         if (!text || handled || session !== vitaMedCam.session) return;
         const key = vitaAcceptScannedCode(text);
-        if (!key) { if (status) status.textContent = "Barkod net okunamadı; kutuyu sabit tutun ve barkodu çerçeveye hizalayın."; return; }
+        if (!key) { if (status) status.textContent = vitaNotProductCodeHint(text) || "Barkod net okunamadı; kutuyu sabit tutun ve barkodu çerçeveye hizalayın."; return; }
         handled = true; stopVitaMedCamera(); lookupAddMedBarcode(key);
       };
       const inline = () => wrap?.querySelectorAll("video").forEach(v => { v.setAttribute("playsinline", "true"); v.setAttribute("webkit-playsinline", "true"); v.muted = true; v.playsInline = true; v.style.width = "100%"; v.style.objectFit = "cover"; });
