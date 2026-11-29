@@ -322,7 +322,12 @@
     if (t.closest("#authShowCloudBtn")) { showCloud(); }
   });
   document.addEventListener("submit", function (e) { if (e.target && e.target.id === "cloudAuthForm") submit(e); });
-  document.addEventListener("input", function (e) { if (e.target && e.target.id === "cloudInputIdentifier") syncKindFromInput(); });
+  document.addEventListener("input", function (e) {
+    if (!e.target || e.target.id !== "cloudInputIdentifier") return;
+    syncKindFromInput();
+    // Kilit hesaba özeldir: başka hesap adı yazılınca geri sayım kalkar (kilitli hesap yeniden denenirse signIn yine durdurur)
+    if (lockTimer) { clearInterval(lockTimer); lockTimer = null; var btn = $("cloudSubmitBtn"); if (btn) btn.disabled = false; setMode(mode); }
+  });
   window.addEventListener("online", updateOfflineNotice);
   window.addEventListener("offline", updateOfflineNotice);
 

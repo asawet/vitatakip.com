@@ -15,3 +15,7 @@ graphify-out/
 .env
 .env.*
 !.env.example
+testsprite_tests/tmp/
+testsprite_tests/tmp/config.json
+# TestSprite test çıktıları (test hesabı şifreleri içerir; depoya girmez)
+testsprite_tests/

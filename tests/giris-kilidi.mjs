@@ -58,6 +58,12 @@ for (let i = 0; i < 20; i++) last = await p.evaluate(async i => (await VitaCloud
 const r9 = await p.evaluate(async () => VitaCloud.signIn('pelin', 'hasta11'));
 log('Cihaz genelinde 15 dk\'da 20 hatalı deneme → tüm girişler 15 dakika bekler', last.code === 'locked' && r9.code === 'locked' && /15 dakika/.test(r9.error), JSON.stringify({ last: last.code, r9: r9.error }));
 
+/* 6) Sunucu yanıt vermezse düğme sonsuza kadar "Giriş yapılıyor…"da kalmaz (zaman aşımı; testte 600 ms) */
+await p.evaluate(() => { localStorage.removeItem('vita_login_guard'); VitaCloud._setAuthTimeoutForTests(600); window.__fakeAuthHang = true; });
+const r10 = await tryLogin('pelin', 'hasta11');
+await p.evaluate(() => { window.__fakeAuthHang = false; VitaCloud._setAuthTimeoutForTests(20000); });
+log('Sunucu yanıt vermezse giriş zaman aşımına uğrar: "Buluta ulaşılamadı", düğme yeniden kullanılabilir', !r10.uid && /Buluta ulaşılamadı/.test(r10.err) && !r10.dis && /Giriş Yap/.test(r10.btn), JSON.stringify(r10));
+
 log('Sayfa hatası yok', errs.length === 0, errs.slice(0, 3).join(' | '));
 console.log(`ÖZET ${results.filter(Boolean).length}/${results.length}`);
 await b.close();

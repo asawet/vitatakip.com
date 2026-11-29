@@ -196,6 +196,12 @@
     return { code: code || "unknown", message: "İşlem tamamlanamadı. Lütfen tekrar deneyin." };
   }
   function fail(err) { var d = describeError(err); return { ok: false, error: d.message, code: d.code }; }
+  /* Giriş / kayıt isteği yanıt vermezse (zayıf mobil bağlantı, kopan bağlantı) düğme sonsuza kadar "Giriş yapılıyor…"da
+     kalmasın: 20 sn sonra "Buluta ulaşılamadı" (describeError: "timed out" → network). */
+  var AUTH_TIMEOUT_MS = 20000;
+  function authTimeout(p) {
+    return Promise.race([p, new Promise(function (_, reject) { setTimeout(function () { reject(new Error("Request timed out")); }, AUTH_TIMEOUT_MS); })]);
+  }
 
   /* Kayıt. kind: "username" | "email". Profil satırı veritabanı tetikleyicisiyle oluşur (full_name, username). */
   async function signUp(opts) {
@@ -212,13 +218,13 @@
       return { ok: false, code: "identifier", error: opts.kind === "username" ? "Takma ad 3-20 karakter olmalı; yalnız küçük harf, rakam ve alt çizgi (_) kullanın." : "Geçerli bir e-posta adresi girin." };
     }
     try {
-      var c = await rawClient();
+      var c = await authTimeout(rawClient()); // kütüphane yüklenirken takılırsa da zaman aşımı
       // consent_at: KVKK açık rıza zamanı (kayıt ekranındaki onay kutusu); kullanıcı meta verisinde saklanır.
       var meta = { full_name: fullName, username: username };
       if (opts.consentAt) meta.consent_at = String(opts.consentAt);
       // Doktor hesabı: sunucu tetikleyicisi kod atar ve "onay bekliyor" başlatır (onayı yalnız yönetici verir)
       if (opts.accountType === "doctor") { meta.account_type = "doctor"; if (opts.doctorPledgeAt) meta.doctor_pledge_at = String(opts.doctorPledgeAt); }
-      var res = await c.auth.signUp({ email: email, password: password, options: { data: meta } });
+      var res = await authTimeout(c.auth.signUp({ email: email, password: password, options: { data: meta } }));
       if (res.error) return fail(res.error);
       // Supabase, var olan bir e-postayla tekrar kayıtta (onay kapalıyken) kimlikleri boş kullanıcı döndürebilir.
       if (res.data && res.data.user && Array.isArray(res.data.user.identities) && res.data.user.identities.length === 0) {
@@ -265,8 +271,8 @@
     var wait = guardWait(email);
     if (wait) return { ok: false, code: "locked", retryAfter: wait, error: "Çok fazla hatalı deneme yapıldı. Güvenliğiniz için " + waitText(wait) + " sonra tekrar deneyin. Şifrenizi unuttuysanız \"Şifremi unuttum\"u kullanın." };
     try {
-      var c = await rawClient();
-      var res = await c.auth.signInWithPassword({ email: email, password: String(password || "") });
+      var c = await authTimeout(rawClient()); // kütüphane yüklenirken takılırsa da zaman aşımı
+      var res = await authTimeout(c.auth.signInWithPassword({ email: email, password: String(password || "") }));
       if (res.error) {
         var f = fail(res.error);
         if (f.code === "invalid_credentials") {
@@ -502,6 +508,7 @@
   function isCloudUserId(id) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id || "")); }
 
   window.VitaCloud = {
+    _setAuthTimeoutForTests: function (ms) { AUTH_TIMEOUT_MS = Number(ms) || 20000; },
     config: CONFIG,
     getClient: getClient,
     signUp: signUp,
