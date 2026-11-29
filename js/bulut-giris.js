@@ -139,6 +139,9 @@
       kind = identifier.indexOf("@") !== -1 ? "email" : "username";
       var fullName = ($("cloudInputFullName") ? $("cloudInputFullName").value : "").trim().replace(/\s+/g, " ");
       if (fullName.length < 2) { setMessage("Lütfen adınızı en az 2 karakterle girin.", true, true); if ($("cloudInputFullName")) $("cloudInputFullName").focus(); return false; }
+      if (kind === "email" && VitaCloud.isReservedEmail && VitaCloud.isReservedEmail(identifier)) { setMessage("\"@hesap.vitatakip.com.tr\" adresi takma ad hesaplarına ayrılmıştır. Kendi e-posta adresinizi yazın ya da \"@\" olmadan bir takma ad seçin.", true, true); if (idInput) idInput.focus(); return false; }
+      // Yazım hatası şüphesi (ör. gamil.com): kullanıcı "düzelt" ya da "adresim doğru" demeden hesap açılmaz
+      if (kind === "email" && window.VitaEmailTypo && VitaEmailTypo.gate(idInput)) { setMessage("E-posta adresinizi kontrol edin; yanlış yazılan adrese şifre sıfırlama e-postası ulaşmaz.", true, false); return false; }
       if (kind === "username" && !VitaCloud.isValidUsername(identifier)) { setMessage("Takma ad 3-20 karakter olmalı; yalnız küçük harf, rakam ve alt çizgi (_) kullanın. Türkçe karakter kullanmayın.", true, true); if (idInput) idInput.focus(); return false; }
       if (password.length < VitaCloud.MIN_PASSWORD) { setMessage("Şifre en az " + VitaCloud.MIN_PASSWORD + " karakter olmalıdır.", true, true); if (pwInput) pwInput.focus(); return false; }
       if (password !== ($("cloudInputPasswordConfirm") ? $("cloudInputPasswordConfirm").value : "")) { setMessage("Girdiğiniz şifreler birbiriyle eşleşmiyor.", true, true); if ($("cloudInputPasswordConfirm")) $("cloudInputPasswordConfirm").focus(); return false; }
@@ -309,4 +312,50 @@
     submit: submit, enterSession: enterSession, verifySessionInBackground: verifySessionInBackground,
     onLogout: onLogout, forceLogout: forceLogout, currentPanel: currentPanel
   };
+})();
+
+/* E-posta yazım uyarısı (VitaEmailTypo): "gamil.com" gibi yazımlarda kutunun altında
+   "sxgsawet@gmail.com mu demek istediniz? [Evet, düzelt] [Hayır, adresim doğru]". Kayıt ve şifre sıfırlamada kullanıcı
+   seçmeden gönderim yapılmaz (gate); girişte yalnız uyarı. Takma ad ("@" yok) için hiç çalışmaz. Öneri: VitaCloud.emailTypoSuggestion. */
+(function () {
+  "use strict";
+  var ok = {}; // "adresim doğru" denen adresler (oturum boyunca)
+  function box(input) {
+    var id = input.id + "Typo", el = document.getElementById(id);
+    if (!el) {
+      el = document.createElement("div"); el.id = id; el.className = "hidden vta-typo"; el.setAttribute("role", "status"); el.setAttribute("aria-live", "polite");
+      var host = input.closest(".vta-input") || input; host.parentNode.insertBefore(el, host.nextSibling);
+    }
+    return el;
+  }
+  function suggestion(input) {
+    var v = String(input.value || "").trim().toLowerCase();
+    if (!v || v.indexOf("@") === -1 || ok[v] || !window.VitaCloud || !VitaCloud.emailTypoSuggestion) return "";
+    return VitaCloud.emailTypoSuggestion(v);
+  }
+  function render(input) {
+    var el = box(input), sug = suggestion(input);
+    el.textContent = "";
+    if (!sug) { el.classList.add("hidden"); return ""; }
+    var p = document.createElement("p"); p.appendChild(document.createTextNode("E-posta adresinizi kontrol edin: "));
+    var b = document.createElement("strong"); b.textContent = sug; p.appendChild(b); p.appendChild(document.createTextNode(" mu demek istediniz?"));
+    el.appendChild(p);
+    var acts = document.createElement("div"); acts.className = "vta-typo-acts";
+    var yes = document.createElement("button"); yes.type = "button"; yes.className = "vta-typo-yes"; yes.textContent = "Evet, düzelt";
+    yes.addEventListener("click", function () { input.value = sug; input.dispatchEvent(new Event("input", { bubbles: true })); render(input); input.focus(); });
+    var no = document.createElement("button"); no.type = "button"; no.className = "vta-typo-no"; no.textContent = "Hayır, adresim doğru";
+    no.addEventListener("click", function () { ok[String(input.value || "").trim().toLowerCase()] = true; render(input); });
+    acts.appendChild(yes); acts.appendChild(no); el.appendChild(acts);
+    el.classList.remove("hidden");
+    return sug;
+  }
+  /* gate(input): öneri varsa uyarıyı gösterir ve true döner (gönderim durmalı) */
+  function gate(input) { return Boolean(input && render(input)); }
+  var timers = {};
+  document.addEventListener("input", function (e) {
+    var t = e.target; if (!t || (t.id !== "cloudInputIdentifier" && t.id !== "resetIdentifier")) return;
+    clearTimeout(timers[t.id]); timers[t.id] = setTimeout(function () { render(t); }, 450);
+  });
+  document.addEventListener("focusout", function (e) { var t = e.target; if (t && (t.id === "cloudInputIdentifier" || t.id === "resetIdentifier")) render(t); });
+  window.VitaEmailTypo = { gate: gate, render: render };
 })();

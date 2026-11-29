@@ -123,6 +123,9 @@
     if (!idv) { msg("Lütfen e-posta adresinizi veya takma adınızı girin.", true); return; }
     if (!navigator.onLine) { msg("İnternet bağlantısı yok. Şifre sıfırlama için bağlantı gerekir.", true); return; }
     if (!isUsername(idv)) {
+      // Takma ad hesabının sistem adresi yazıldıysa takma ad akışı kullanılmalı
+      if (VitaCloud.isReservedEmail && VitaCloud.isReservedEmail(idv)) { msg("Takma ad hesabında yalnız takma adınızı yazın (\"@\" ve sonrası olmadan).", true); return; }
+      if (window.VitaEmailTypo && VitaEmailTypo.gate($("resetIdentifier"))) { msg("E-posta adresinizi kontrol edin.", true); return; }
       setBusy("resetSubmitBtn", true, "Gönderiliyor...");
       var r = await VitaCloud.requestPasswordReset(idv);
       setBusy("resetSubmitBtn", false); syncFields();

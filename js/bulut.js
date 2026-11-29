@@ -143,6 +143,36 @@
     return usernameToEmail(s);
   }
   function isUsernameAccount(email) { return /@hesap\.vitatakip\.com\.tr$/i.test(String(email || "")); }
+  /* Kullanıcının kendi e-postası olarak "@hesap.vitatakip.com.tr" yazılamaz: bu alan adı takma ad hesaplarına ayrılmıştır
+     (sunucu da reddeder: supabase/migrations/20261129170000_ayrilmis_alan_adi.sql). */
+  function isReservedEmail(input) { var s = String(input || "").trim(); return s.indexOf("@") !== -1 && isUsernameAccount(s); }
+
+  /* E-posta yazım denetimi: "gamil.com", "hotmial.com", "gmail.con" gibi yaygın hatalarda doğru alan adını önerir.
+     Bilinen sağlayıcılara 1–2 harf uzaklıktaki alan adları için öneri yapılır; listedeki gerçek alan adlarına
+     (ymail.com, mail.com, gmx.com …) dokunulmaz. Takma ad girişinde ("@" yok) hiç çalışmaz. Dönüş: önerilen tam adres ya da "". */
+  var KNOWN_EMAIL_DOMAINS = ["gmail.com", "googlemail.com", "hotmail.com", "hotmail.com.tr", "outlook.com", "outlook.com.tr", "live.com", "msn.com",
+    "windowslive.com", "yahoo.com", "yahoo.com.tr", "ymail.com", "rocketmail.com", "icloud.com", "me.com", "mac.com", "yandex.com", "yandex.com.tr",
+    "yandex.ru", "mail.com", "email.com", "gmx.com", "gmx.de", "aol.com", "protonmail.com", "proton.me", "mynet.com", "ttmail.com", "superonline.com"];
+  function editDistance(a, b) { // harf ekleme / silme / değiştirme / komşu iki harfin yer değişimi (gmial ↔ gmail) = 1
+    if (Math.abs(a.length - b.length) > 2) return 3;
+    var d = [], i, j;
+    for (i = 0; i <= a.length; i++) { d[i] = [i]; }
+    for (j = 0; j <= b.length; j++) d[0][j] = j;
+    for (i = 1; i <= a.length; i++) for (j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+    return d[a.length][b.length];
+  }
+  function emailTypoSuggestion(input) {
+    var m = /^([^@\s]+)@([^@\s]+)$/.exec(String(input || "").trim().toLowerCase());
+    if (!m || isUsernameAccount(m[0])) return "";
+    var d = m[2];
+    if (KNOWN_EMAIL_DOMAINS.indexOf(d) !== -1 || d.length < 5) return "";
+    var best = "", bestD = 3;
+    KNOWN_EMAIL_DOMAINS.forEach(function (k) { var x = editDistance(d, k); if (x < bestD) { bestD = x; best = k; } });
+    return best && bestD <= 2 ? m[1] + "@" + best : "";
+  }
 
   /* Supabase hata kodlarını kullanıcıya gösterilecek Türkçe iletiye çevirir. */
   function describeError(err) {
@@ -161,6 +191,7 @@
     if (code === "otp_expired" || /Email link is invalid or has expired|Token has expired or is invalid/i.test(msg)) return { code: "link_expired", message: "Sıfırlama bağlantısının süresi dolmuş ya da bağlantı daha önce kullanılmış. Lütfen yeni bağlantı isteyin." };
     if (code === "email_not_confirmed") return { code: code, message: "E-posta adresiniz henüz doğrulanmamış." };
     if (code === "signup_disabled") return { code: code, message: "Yeni hesap açma şu an kapalı." };
+    if (/reserved_domain|Database error saving new user/i.test(msg)) return { code: "reserved_domain", message: "\"@hesap.vitatakip.com.tr\" adresi takma ad hesaplarına ayrılmıştır. Kendi e-posta adresinizi yazın ya da \"@\" olmadan bir takma ad seçin." };
     if (code === "email_provider_disabled") return { code: code, message: "Bulut hesabıyla giriş şu an kapalı. Lütfen daha sonra tekrar deneyin veya bu cihazda yerel hesap kullanın." };
     return { code: code || "unknown", message: "İşlem tamamlanamadı. Lütfen tekrar deneyin." };
   }
@@ -433,6 +464,8 @@
     config: CONFIG,
     getClient: getClient,
     signUp: signUp,
+    emailTypoSuggestion: emailTypoSuggestion,
+    isReservedEmail: isReservedEmail,
     signIn: signIn,
     signOut: signOut,
     deleteAccount: deleteAccount,
