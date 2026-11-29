@@ -42,7 +42,8 @@
   function lower(s) { return String(s || "").toLocaleLowerCase("tr-TR"); }
 
   var tab = "overview";
-  var stats = null, doctors = [], users = [];
+  var stats = null, doctors = [], users = [], flags = [];
+  var armedBarcode = null; // barkod önerisi kaldırma: ikinci dokunuş bekleyen
   var filter = "pending", query = "";
   var ufilter = "all", uquery = "";
   var armed = null;        // doktor onayı: ikinci dokunuş bekleyen
@@ -78,7 +79,7 @@
       var on = b.getAttribute("data-admin-tab") === t;
       b.classList.toggle("is-active", on); b.setAttribute("aria-selected", on ? "true" : "false");
     });
-    ["overview", "users", "doctors", "audit", "guide"].forEach(function (k) { show($("vadTab-" + k), k === t); });
+    ["overview", "users", "doctors", "barcodes", "audit", "guide"].forEach(function (k) { show($("vadTab-" + k), k === t); });
   }
 
   /* ---------------- Veri ---------------- */
@@ -89,7 +90,7 @@
     var btn = $("vadRefreshBtn"); if (btn) btn.disabled = true;
     try {
       var c = await VitaCloud.getClient();
-      var res = await Promise.all([c.rpc("admin_stats"), c.rpc("admin_list_doctors"), c.rpc("admin_list_users"), c.rpc("admin_audit_recent", { p_limit: 40 })]);
+      var res = await Promise.all([c.rpc("admin_stats"), c.rpc("admin_list_doctors"), c.rpc("admin_list_users"), c.rpc("admin_audit_recent", { p_limit: 40 }), c.rpc("admin_barcode_flags", { p_limit: 100 })]);
       if (res.some(function (r) { return denied(r.error); })) {
         stats = null; doctors = []; users = [];
         setMsg("vadMsg", "Bu ekran yalnız yöneticiler içindir.", "error");
@@ -98,6 +99,7 @@
         if (!res[1].error) doctors = Array.isArray(res[1].data) ? res[1].data : [];
         if (!res[2].error) users = Array.isArray(res[2].data) ? res[2].data : [];
         renderAudit(!res[3].error && Array.isArray(res[3].data) ? res[3].data : []);
+        if (!res[4].error) flags = Array.isArray(res[4].data) ? res[4].data : [];
         if (res.some(function (r) { return r.error; })) setMsg("vadMsg", "Bazı bilgiler alınamadı. İnternet bağlantınızı kontrol edip Yenile'ye dokunun.", "error");
         else if (!keepMsg) setMsg("vadMsg", "");
         var up = $("vadUpdatedAt"); if (up) up.textContent = "Son yenileme: " + new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
@@ -110,7 +112,7 @@
     }
     renderAll();
   }
-  function renderAll() { renderOverview(); renderDoctors(); renderUsers(); }
+  function renderAll() { renderOverview(); renderDoctors(); renderUsers(); renderBarcodes(); }
 
   /* ---------------- Özet ---------------- */
   function renderOverview() {
@@ -121,6 +123,7 @@
     var items = [];
     if (s.doctors_pending > 0) items.push(["fa-user-doctor", s.doctors_pending + " doktor onay bekliyor", "Kimliklerini doğrulayıp Doktorlar sekmesinden onaylayın.", "doctors"]);
     if (s.no_recovery_code > 0) items.push(["fa-shield-halved", s.no_recovery_code + " takma ad hesabında kurtarma kodu yok", "Bu kullanıcılar şifrelerini unutursa hesaplarına dönemez; Ayarlar > Veriler ve yedek'ten kod oluşturabilirler.", "users"]);
+    if (flags.length) items.push(["fa-barcode", flags.length + " barkod önerisi denetim bekliyor", "Aynı barkoda farklı ad girilmiş ya da \"yanlış\" bildirimi almış takviye barkodları.", "barcodes"]);
     if (s.ai_today >= 80) items.push(["fa-robot", "Yapay zekâ günlük kotası doluyor (" + s.ai_today + " / 100)", "Kota dolunca kullanıcılar yerel motora geçer; yarın sıfırlanır.", null]);
     if (!items.length) items.push(["fa-circle-check", "Bekleyen iş yok", "Onay bekleyen doktor ya da dikkat gerektiren durum bulunmuyor.", null]);
     items.forEach(function (it) {
@@ -342,7 +345,50 @@
   }
 
   /* ---------------- İşlem kaydı ---------------- */
-  var ACTION_TEXT = { doctor_verify: " onayladı: ", doctor_unverify: " onayı kaldırdı: ", user_delete: " hesabı sildi: " };
+  var ACTION_TEXT = { doctor_verify: " onayladı: ", doctor_unverify: " onayı kaldırdı: ", user_delete: " hesabı sildi: ", barcode_remove: " barkod önerisini kaldırdı: " };
+
+  /* ---------------- Paylaşımlı barkodlar (supabase/migrations/20261129100000_paylasimli_barkod.sql) ---------------- */
+  function renderBarcodes() {
+    var ul = $("vadBarcodeList"), badge = $("vadTabBadgeBarcodes");
+    if (badge) { badge.textContent = flags.length ? String(flags.length) : ""; show(badge, flags.length > 0); }
+    if (!ul) return;
+    ul.textContent = "";
+    if (!flags.length) { ul.appendChild(el("li", "vad-empty", "Denetim bekleyen barkod önerisi yok.")); return; }
+    flags.forEach(function (f) {
+      var li = el("li", "vad-card");
+      var head = el("div", "vad-card-head");
+      var who = el("div", "vad-who");
+      who.appendChild(el("strong", "vad-name", f.urun_adi || "—"));
+      who.appendChild(el("span", "vad-code", "Barkod " + f.barcode + " · son öneri " + fmtDate(f.last_at, true)));
+      head.appendChild(who);
+      li.appendChild(head);
+      var tags = el("div", "vad-actions");
+      var tag = function (text, tone) { var s = el("span", "vad-tag", text); if (tone) s.setAttribute("data-tone", tone); tags.appendChild(s); };
+      if (f.ai_verified) tag("Yapay zekâ teyitli", "ok");
+      tag(f.users + " kullanıcı");
+      if (f.confirms) tag(f.confirms + " onay", "ok");
+      if (f.wrongs) tag(f.wrongs + " \"yanlış\" bildirimi", "no");
+      if (f.variants > 1) tag("Çelişki: bu barkoda " + f.variants + " farklı ad", "wait");
+      li.appendChild(tags);
+      var key = f.barcode + "|" + f.name_key;
+      var acts = el("div", "vad-actions");
+      var b = el("button", "vad-btn vad-btn-off" + (armedBarcode === key ? " is-armed" : ""), armedBarcode === key ? "Kaldırmayı onayla" : "Öneriyi kaldır");
+      b.type = "button"; b.setAttribute("data-admin-barcode", key);
+      acts.appendChild(b); li.appendChild(acts);
+      ul.appendChild(li);
+    });
+  }
+  async function removeBarcode(key) {
+    if (armedBarcode !== key) { armedBarcode = key; renderBarcodes(); setTimeout(function () { if (armedBarcode === key) { armedBarcode = null; renderBarcodes(); } }, 4000); return; }
+    armedBarcode = null;
+    var parts = key.split("|");
+    try {
+      var c = await VitaCloud.getClient();
+      var r = await c.rpc("admin_barcode_remove", { p_barcode: parts[0], p_name_key: parts.slice(1).join("|") });
+      setMsg("vadBarcodeMsg", r && r.data === true ? "Öneri kaldırıldı; işlem kaydına yazıldı." : "Öneri kaldırılamadı (başka bir yönetici kaldırmış olabilir).", r && r.data === true ? "ok" : "error");
+    } catch (_) { setMsg("vadBarcodeMsg", "Öneri kaldırılamadı. İnternet bağlantınızı kontrol edin.", "error"); }
+    await load(true);
+  }
   function renderAudit(rows) {
     var ul = $("vadAuditList"); if (!ul) return;
     ul.textContent = "";
@@ -369,6 +415,7 @@
     var del = t.closest("[data-admin-delete]"); if (del) { deleting = del.getAttribute("data-admin-delete"); setMsg("vadUserMsg", ""); renderUsers(); return; }
     var go = t.closest("[data-admin-delete-go]"); if (go) { deleteUser(go.getAttribute("data-admin-delete-go")); return; }
     if (t.closest("[data-admin-delete-cancel]")) { deleting = null; renderUsers(); return; }
+    var bc = t.closest("[data-admin-barcode]"); if (bc) { removeBarcode(bc.getAttribute("data-admin-barcode")); return; }
     if (t.closest("#vadRefreshBtn")) { load(false); }
   });
   document.addEventListener("input", function (e) {

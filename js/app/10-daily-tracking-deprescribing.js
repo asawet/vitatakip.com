@@ -867,14 +867,17 @@
       showAddSupFeedback(`⏳ Barkod (${barcodeKey}) takviye listesinde aranıyor…`, "info");
       return lookupVitaBarcode("supplement", barcodeKey).then(result => {
         if (!addSupLastLookup || addSupLastLookup.barcode !== barcodeKey) return result; // bu arada başka barkod okundu
-        addSupLastLookup = { barcode: barcodeKey, source: result.found ? result.source : "none" };
+        addSupLastLookup = { barcode: barcodeKey, source: result.found ? result.source : "none", shared: result.shared || null, sharedName: result.source === "shared" ? result.item.urunAdi : "" };
         if (result.found) {
           applySupplementLookupResult(result.item, result.sourceLabel, Boolean(result.verifyHint));
+          if (result.source === "shared") appendAddSupSharedVerdict(barcodeKey, result.shared);
           return result;
         }
         const guessText = result.guess && result.guess.text ? ` ${result.guess.text}` : "";
         showAddSupFeedback(`⚠️ Bu barkod takviye listesinde bulunamadı (${barcodeKey}).${guessText} Ürün adını yazıp eklediğinizde bu barkod bir dahaki sefere otomatik tanınır.`, "warning");
         if (fallbackBox) fallbackBox.classList.remove("hidden");
+        const sharePref = document.getElementById("addSupShareBarcode");
+        if (sharePref && window.VitaSharedBarcodes) sharePref.checked = window.VitaSharedBarcodes.enabled();
         // Yapay zekâ hazır değilse (anahtar / onay yok) ipucu + doğrudan Ayarlar bağlantısı
         const aiHint = document.getElementById("addSupFallbackAiHint");
         if (aiHint) {
@@ -894,6 +897,37 @@
 
     /* Son barkod araması: kaydederken barkodun takviye önbelleğine öğretilmesi için. */
     let addSupLastLookup = null;
+
+    /* Topluluk kaydından gelen üründe "Doğru mu?" sorusu: yanıt ortak listede onay / "yanlış" bildirimi olur
+       (js/app/18a VitaSharedBarcodes; yanlışlar baskın gelince kayıt herkesten gizlenir, yöneticiye düşer). */
+    function appendAddSupSharedVerdict(barcodeKey, shared) {
+      const box = document.getElementById("addSupBarcodeFeedbackBox");
+      if (!box || !shared || !window.VitaSharedBarcodes) return;
+      const row = document.createElement("div");
+      row.className = "vsh-verdict";
+      row.innerHTML = '<span>Kutudaki ürünle aynı mı?</span><button type="button" data-vsh="confirm"><i class="fa-solid fa-check" aria-hidden="true"></i> Evet, doğru</button><button type="button" data-vsh="wrong"><i class="fa-solid fa-xmark" aria-hidden="true"></i> Hayır, yanlış</button>';
+      row.addEventListener("click", async e => {
+        const b = e.target.closest("[data-vsh]"); if (!b) return;
+        const kind = b.getAttribute("data-vsh");
+        row.querySelectorAll("button").forEach(x => { x.disabled = true; });
+        const ok = await window.VitaSharedBarcodes.report(barcodeKey, shared.nameKey, kind);
+        row.textContent = !ok ? "Yanıtınız şu an kaydedilemedi." : kind === "wrong"
+          ? "Teşekkürler; bildiriminiz kaydedildi. Doğru ürün adını yazıp kaydederseniz düzeltme önerisi olarak paylaşılır."
+          : "Teşekkürler; onayınız kaydedildi.";
+        if (kind === "wrong" && addSupLastLookup && addSupLastLookup.barcode === barcodeKey) addSupLastLookup = { barcode: barcodeKey, source: "none" };
+      });
+      box.appendChild(row);
+    }
+
+    /* Öğretilen barkodu ortak listeye öneri olarak gönderir ve sonucu kısa bir bildirimle söyler (yalnız bulut hesabı) */
+    async function shareAddSupBarcode(entry) {
+      if (!window.VitaSharedBarcodes) return;
+      const r = await window.VitaSharedBarcodes.share(entry);
+      if (!r || typeof showToast !== "function") return;
+      if (r.ok && r.verified) showToast("Barkod teyit edildi", `Kutu fotoğrafındaki barkod ve ad eşleşti; "${entry.urunAdi}" artık diğer kullanıcılarda da tanınacak.`, "success");
+      else if (r.ok) showToast("Barkod öneri olarak paylaşıldı", "Başka bir kullanıcı da aynı adla eklediğinde herkese gösterilecek. Kimliğiniz paylaşılmaz.", "info");
+      else if (r.reason === "barcode_mismatch") showToast("Barkod paylaşılmadı", "Fotoğraftaki kutunun barkodu okutulan barkodla uyuşmuyor. Doğru kutuyu okuttuğunuzdan emin olun.", "warning");
+    }
 
     function applySupplementLookupResult(item, sourceLabel, verifyHint) {
       fillAddSupplementModalFormFromItem(item);
@@ -1022,8 +1056,10 @@
         if (pendingBarcode && category !== "medication" && !usedLocalEngine && typeof learnVitaBarcode === "function") {
           learnVitaBarcode("supplement", pendingBarcode, parsedJson);
           const bcInput = document.getElementById("addSupBarcodeInput"); if (bcInput) bcInput.value = pendingBarcode;
-          addSupLastLookup = { barcode: pendingBarcode, source: "learned" };
-          if (typeof showToast === "function") showToast("Barkod eşlendi", `${pendingBarcode} barkodu artık "${parsedJson.urunAdi}" olarak tanınacak (yalnızca bu cihazda).`, "success");
+          addSupLastLookup = { barcode: pendingBarcode, source: "learned", shared: null, sharedName: "", sentShare: true };
+          if (typeof showToast === "function") showToast("Barkod eşlendi", `${pendingBarcode} barkodu artık "${parsedJson.urunAdi}" olarak tanınacak.`, "success");
+          // Ortak listeye öneri + kutu fotoğrafıyla yapay zekâ teyidi (sunucuda: fotoğraftaki barkod rakamları ve ad eşleşmeli)
+          shareAddSupBarcode({ barcode: pendingBarcode, urunAdi: parsedJson.urunAdi, marka: parsedJson.marka, etkenMadde: parsedJson.etkenMadde, image: { data: base64Data, mimeType } });
         }
         if (window.SoundEffects) SoundEffects.playSuccess();
       } catch (err) {
@@ -1367,14 +1403,21 @@
       /* Barkod TAKVİYE önbelleğine öğretilir (ilaç önbelleğine asla). Katalogda aynı ürün olarak varsa kopya yapılmaz. */
       const learnKey = isEdit ? "" : (typeof vitaBarcodeKey === "function" ? vitaBarcodeKey(barcodeVal) : "");
       if (learnKey && typeof learnVitaBarcode === "function") {
-        const fromCatalog = addSupLastLookup && addSupLastLookup.barcode === learnKey && addSupLastLookup.source === "catalog";
+        const last = addSupLastLookup && addSupLastLookup.barcode === learnKey ? addSupLastLookup : null;
+        const fromCatalog = last && last.source === "catalog";
         if (!fromCatalog) {
           const [brandPart, ...activeParts] = brandActive.split(/\s+—\s+/);
+          const marka = activeParts.length ? brandPart : "", etkenMadde = activeParts.length ? activeParts.join(" — ") : brandPart;
           learnVitaBarcode("supplement", learnKey, {
-            urunAdi: name, marka: activeParts.length ? brandPart : "", etkenMadde: activeParts.length ? activeParts.join(" — ") : brandPart,
+            urunAdi: name, marka, etkenMadde,
             form: customForm || "", dozaj: (document.getElementById("manualSupDose")?.value || "").trim(),
             kutuAdedi: toplamKutuAdedi, gunlukDoz: gunlukToplam, zamanBloku: plan.vakits[0].vakit, aclikDurumu: hungerNote
           });
+          // Ortak liste: topluluk kaydı adı değiştirilmeden kullanıldıysa ONAY; yoksa (yeni ya da düzeltilmiş ad) öneri.
+          // Fotoğrafla tanımada öneri zaten fotoğrafla gönderildi (sentShare).
+          const sameAsShared = last && last.source === "shared" && last.shared && typeof vitaFold === "function" && vitaFold(last.sharedName) === vitaFold(name);
+          if (sameAsShared && window.VitaSharedBarcodes && window.VitaSharedBarcodes.enabled()) window.VitaSharedBarcodes.report(learnKey, last.shared.nameKey, "confirm");
+          else if (!(last && last.sentShare)) shareAddSupBarcode({ barcode: learnKey, urunAdi: name, marka, etkenMadde });
         }
       }
 

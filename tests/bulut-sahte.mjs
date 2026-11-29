@@ -138,6 +138,24 @@ export const fakeCloudPreload = () => {
         if (!r) return { data: false, error: null };
         r.status = 'cancelled'; r.responded_at = new Date().toISOString(); saveReqs(all); return { data: true, error: null };
       }
+      // Paylaşımlı takviye barkodları (supabase/migrations/20261129100000_paylasimli_barkod.sql taklidi):
+      // öneriler __fakeBarcodes, bildirimler __fakeBarcodeReports (localStorage). Kabul: yapay zekâ teyitli ya da 2+ kişi; yanlış < max(2, onay+kişi)
+      const bcs = () => J('__fakeBarcodes', []), bcr = () => J('__fakeBarcodeReports', []);
+      const groupsOf = code => { const g = {}; bcs().filter(x => x.barcode === code).forEach(x => { const k = (g[x.name_key] = g[x.name_key] || { name_key: x.name_key, av: false, subs: new Set(), last: x }); k.av = k.av || x.ai_verified; k.subs.add(x.submitter); if (x.ai_verified || !k.last.ai_verified) k.last = x; }); return Object.values(g).map(k => { const r = bcr().filter(x => x.barcode === code && x.name_key === k.name_key); return { ...k, u: k.subs.size, c: r.filter(x => x.kind === 'confirm').length, w: r.filter(x => x.kind === 'wrong').length }; }); };
+      if (name === 'barcode_shared_lookup') {
+        if (!uid) return { data: null, error: { code: '42501', message: 'Oturum gerekli.' } };
+        const best = groupsOf(String((args || {}).p_barcode || '')).filter(k => (k.av || k.u >= 2) && k.w < Math.max(2, k.c + k.u)).sort((a, b) => Number(b.av) - Number(a.av) || (b.u + b.c - b.w) - (a.u + a.c - a.w))[0];
+        return { data: best ? [{ urun_adi: best.last.urun_adi, marka: best.last.marka, etken_madde: best.last.etken_madde, name_key: best.name_key, ai_verified: best.av, users: best.u, confirms: best.c, wrongs: best.w }] : [], error: null };
+      }
+      if (name === 'barcode_shared_report') {
+        if (!uid) return { data: null, error: { code: '42501', message: 'Oturum gerekli.' } };
+        const a = args || {}; if (!['confirm', 'wrong'].includes(a.p_kind)) return { data: false, error: null };
+        const own = bcs().filter(x => x.barcode === a.p_barcode && x.name_key === a.p_name_key); if (!own.length) return { data: false, error: null };
+        if (a.p_kind === 'confirm' && own.some(x => x.submitter === uid)) return { data: true, error: null };
+        const all = bcr().filter(x => !(x.barcode === a.p_barcode && x.name_key === a.p_name_key && x.reporter === uid));
+        all.push({ barcode: a.p_barcode, name_key: a.p_name_key, reporter: uid, kind: a.p_kind }); localStorage.setItem('__fakeBarcodeReports', JSON.stringify(all));
+        return { data: true, error: null };
+      }
       // Yönetici paneli (SECURITY DEFINER + yönetici denetimi taklidi): __admins = yönetici kimlikleri; işlem kaydı __audit
       if (name.startsWith('admin_')) {
         if (!(window.__admins || []).includes(uid)) return { data: null, error: { code: '42501', message: 'Bu işlem yalnız yöneticiler içindir.' } };
@@ -153,6 +171,18 @@ export const fakeCloudPreload = () => {
           if (args.p_verified) v.push(d.id); else v.splice(v.indexOf(d.id), 1);
           (window.__audit = window.__audit || []).unshift({ at: new Date().toISOString(), admin_label: u ? u.meta.full_name : '', action: args.p_verified ? 'doctor_verify' : 'doctor_unverify', target_label: (d.meta.full_name || '') + ' (' + (d.doctorCode || '—') + ')' });
           return { data: { ok: true, changed: true }, error: null };
+        }
+        if (name === 'admin_barcode_flags') {
+          const codes = [...new Set(bcs().map(x => x.barcode))]; const out = [];
+          codes.forEach(code => { const gs = groupsOf(code); gs.forEach(k => { if (gs.length > 1 || k.w > 0) out.push({ barcode: code, urun_adi: k.last.urun_adi, name_key: k.name_key, ai_verified: k.av, users: k.u, confirms: k.c, wrongs: k.w, variants: gs.length, last_at: k.last.created_at }); }); });
+          return { data: out.sort((a, b) => b.wrongs - a.wrongs || b.variants - a.variants), error: null };
+        }
+        if (name === 'admin_barcode_remove') {
+          const a = args || {}; const hit = bcs().find(x => x.barcode === a.p_barcode && x.name_key === a.p_name_key); if (!hit) return { data: false, error: null };
+          localStorage.setItem('__fakeBarcodes', JSON.stringify(bcs().filter(x => !(x.barcode === a.p_barcode && x.name_key === a.p_name_key))));
+          localStorage.setItem('__fakeBarcodeReports', JSON.stringify(bcr().filter(x => !(x.barcode === a.p_barcode && x.name_key === a.p_name_key))));
+          (window.__audit = window.__audit || []).unshift({ at: new Date().toISOString(), admin_label: u ? u.meta.full_name : '', action: 'barcode_remove', target_label: a.p_barcode + ' · ' + hit.urun_adi });
+          return { data: true, error: null };
         }
         if (name === 'admin_audit_recent') return { data: (window.__audit || []).slice(0, (args || {}).p_limit || 20).map(a => ({ note: '', ...a })), error: null };
         const all = Object.values(users); const db = window.__db(); const loginOf = x => /@hesap\.vitatakip\.com\.tr$/.test(x.email) ? '@' + (x.meta.username || '') : x.email;
@@ -194,6 +224,24 @@ export const fakeCloudPreload = () => {
           window.__dbSave(window.__db().filter(r => r.user_id !== t.id));
           saveLinksGlobal(J('__fakeLinks', []).filter(l => l.patient_id !== t.id && l.doctor_id !== t.id));
           return { data: { ok: true, label }, error: null };
+        }
+        // barkod-paylas: öneri + (fotoğraf varsa) yapay zekâ teyidi; yapay zekânın "gördüğü" __fakeBarcodeAi ile belirlenir
+        if (name === 'barkod-paylas') {
+          const b = (opts && opts.body) || {}; const me = curUid(); if (!me) return { data: null, error: { name: 'FunctionsHttpError', message: 'unauthorized' } };
+          const fold = v => String(v || '').toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+          const key = String(b.barcode || '').replace(/\D/g, '').replace(/^0+/, ''); const nk = fold(b.urunAdi);
+          window.__barcodeShares = (window.__barcodeShares || []).concat([{ barcode: key, urunAdi: b.urunAdi, image: Boolean(b.image) }]);
+          let verified = false;
+          if (b.image && window.__fakeBarcodeAi) {
+            const ai = window.__fakeBarcodeAi; const seen = String(ai.barkod || '').replace(/^0+/, '');
+            if (ai.ilacMi && !ai.takviyeMi) return { data: { ok: false, reason: 'medication' }, error: null };
+            if (seen && seen !== key) return { data: { ok: false, reason: 'barcode_mismatch' }, error: null };
+            verified = Boolean(seen && seen === key && ai.takviyeMi && fold((ai.marka || '') + ' ' + (ai.urunAdi || '')).includes(nk.split(' ')[0]));
+          }
+          const all = J('__fakeBarcodes', []).filter(x => !(x.barcode === key && x.submitter === me));
+          all.push({ barcode: key, urun_adi: b.urunAdi, marka: b.marka || '', etken_madde: b.etkenMadde || '', name_key: nk, submitter: me, ai_verified: verified, created_at: new Date().toISOString() });
+          localStorage.setItem('__fakeBarcodes', JSON.stringify(all));
+          return { data: { ok: true, verified }, error: null };
         }
         if (name === 'sifre-kurtar') {
           const b = (opts && opts.body) || {}; const err = (code, status) => ({ data: null, error: { name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code', context: { status, json: async () => ({ error: code }) } } });

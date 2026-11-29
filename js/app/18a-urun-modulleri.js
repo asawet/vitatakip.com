@@ -148,6 +148,48 @@
     }
     window.takeVitaGs1 = takeVitaGs1;
 
+    /* ---------- Paylaşımlı takviye barkodları (bulut; supabase/migrations/20261129100000_paylasimli_barkod.sql) ----------
+       Kullanıcının öğrettiği takviye barkodu ortak listeye ÖNERİ olarak gider ("barkod-paylas" Edge Function). Başkalarına
+       yalnız kabul edilmiş öneri gösterilir: kutu fotoğrafında barkod rakamları ve ad yapay zekâyla teyit edildiyse ya da
+       iki farklı kullanıcı aynı adı gönderdiyse; "yanlış" bildirimleri baskınsa gizlenir. Yalnız takviye (ilaç asla).
+       Kimin gönderdiği saklanmaz. Kullanıcı Takviye Ekle sayfasından paylaşımı kapatabilir. */
+    const VITA_SHARE_PREF = "vita_share_barcodes";
+    function vitaShareBarcodesEnabled() { try { return safeLocalStorageGetItem(VITA_SHARE_PREF) !== "false"; } catch (_) { return true; } }
+    function setVitaShareBarcodes(on) { try { safeLocalStorageSetItem(VITA_SHARE_PREF, on ? "true" : "false"); } catch (_) {} }
+    function vitaSharedReady() {
+      return Boolean(window.VitaCloud && typeof activeUserId !== "undefined" && VitaCloud.isCloudUserId(activeUserId) && navigator.onLine !== false);
+    }
+    function vitaWithTimeoutShared(promise, ms) { return Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))]); }
+    async function lookupVitaSharedBarcode(key) {
+      if (!vitaSharedReady() || !key) return null;
+      try {
+        const c = await VitaCloud.getClient();
+        const r = await vitaWithTimeoutShared(c.rpc("barcode_shared_lookup", { p_barcode: key }), 6000);
+        const row = r && !r.error && Array.isArray(r.data) ? r.data[0] : null;
+        if (!row || !row.urun_adi) return null;
+        return { urunAdi: row.urun_adi, marka: row.marka || "", etkenMadde: row.etken_madde || "", _shared: { nameKey: row.name_key, verified: Boolean(row.ai_verified), users: Number(row.users) || 0, confirms: Number(row.confirms) || 0 } };
+      } catch (_) { return null; }
+    }
+    async function reportVitaSharedBarcode(key, nameKey, kind) {
+      if (!vitaSharedReady() || !key || !nameKey) return false;
+      try { const c = await VitaCloud.getClient(); const r = await c.rpc("barcode_shared_report", { p_barcode: key, p_name_key: nameKey, p_kind: kind === "wrong" ? "wrong" : "confirm" }); return Boolean(r && r.data === true); }
+      catch (_) { return false; }
+    }
+    /* Öneri gönderimi: { barcode, urunAdi, marka, etkenMadde, image?: { data, mimeType } } → { ok, verified, reason } ya da null */
+    async function shareVitaBarcode(entry) {
+      if (!entry || !vitaSharedReady() || !vitaShareBarcodesEnabled()) return null;
+      const key = vitaBarcodeKey(entry.barcode);
+      if (!key || !vitaIsValidGtin(entry.barcode) && !vitaIsValidGtin(key.padStart(13, "0"))) return null;
+      try {
+        const c = await VitaCloud.getClient();
+        const body = { barcode: key, urunAdi: String(entry.urunAdi || "").slice(0, 120), marka: String(entry.marka || "").slice(0, 80), etkenMadde: String(entry.etkenMadde || "").slice(0, 160) };
+        if (entry.image && entry.image.data) body.image = { data: entry.image.data, mimeType: entry.image.mimeType || "image/jpeg" };
+        const r = await vitaWithTimeoutShared(c.functions.invoke("barkod-paylas", { body }), 45000);
+        return r && !r.error && r.data ? r.data : null;
+      } catch (_) { return null; }
+    }
+    window.VitaSharedBarcodes = { lookup: lookupVitaSharedBarcode, report: reportVitaSharedBarcode, share: shareVitaBarcode, enabled: vitaShareBarcodesEnabled, setEnabled: setVitaShareBarcodes };
+
     /* ---------- 1) Gömülü kataloglar (her modülün kendi JSON dosyası) ---------- */
     const vitaCatalogCache = { supplement: null, medication: null };
     const vitaCatalogPromise = { supplement: null, medication: null };
@@ -367,6 +409,16 @@
       if (mode === "medication") {
         steps.push("titck");
         if (titckHit) return { found: true, mode, barcode: key, item: { ...titckHit }, source: "titck", sourceLabel: vitaTitckSourceLabel(), steps };
+      }
+      // 2c) Takviye: paylaşımlı (topluluk) barkodlar — yalnız kabul edilmiş öneriler (yapay zekâ teyitli ya da 2+ kullanıcı)
+      if (mode === "supplement" && options.shared !== false) {
+        steps.push("shared");
+        const sh = await lookupVitaSharedBarcode(key);
+        if (sh) return {
+          found: true, mode, barcode: key, item: sh, source: "shared", shared: sh._shared, steps,
+          sourceLabel: sh._shared.verified ? "Topluluk kaydı · yapay zekâ ile teyitli" : `Topluluk kaydı · ${sh._shared.users} kullanıcı aynı adı girdi`,
+          verifyHint: !sh._shared.verified
+        };
       }
       // 3) Ücretsiz açık katalog — yalnızca takviye (ilaç barkodu sağlık verisi olduğu için dış kataloğa gönderilmez)
       if (mode === "supplement" && options.openFacts !== false) {

@@ -79,7 +79,8 @@ NET.gemini.length = 0; NET.geminiReply = { urunAdi: 'Yapay Zekâ Takviye D3', ma
 const g0 = await p.evaluate(async () => { const r = await lookupVitaBarcode('supplement', '8691111111110'); return { found: r.found, steps: r.steps }; });
 log('Bulunamayan barkod için Gemini’ye yalnızca numara gönderilip ürün TAHMİN ETTİRİLMEZ (yanlış eşleşme önlenir)', !g0.found && !g0.steps.includes('gemini') && NET.gemini.length === 0, JSON.stringify(g0));
 const g1 = await p.evaluate(async () => { const r = await lookupVitaBarcode('supplement', '8691111111110', { ai: true }); return { found: r.found, source: r.source, steps: r.steps, verify: r.verifyHint }; });
-log('Takviye: (açıkça istenirse) önbellek → katalog → açık katalog → firma → Gemini; Gemini sonucu "tahmin" işaretlenir', g1.found && g1.source === 'gemini' && g1.verify && g1.steps.join(',') === 'cache,catalog,openfacts,prefix,gemini' && NET.gemini.length === 1, JSON.stringify(g1));
+// 2026-11-29: katalogdan sonra paylaşımlı (topluluk) barkod listesi adımı eklendi (yalnız bulut hesabında sorgulanır)
+log('Takviye: (açıkça istenirse) önbellek → katalog → topluluk → açık katalog → firma → Gemini; Gemini sonucu "tahmin" işaretlenir', g1.found && g1.source === 'gemini' && g1.verify && g1.steps.join(',') === 'cache,catalog,shared,openfacts,prefix,gemini' && NET.gemini.length === 1, JSON.stringify(g1));
 NET.gemini.length = 0; NET.off.length = 0;
 const g2 = await p.evaluate(async () => { localStorage.removeItem(`vita_ai_consent_${activeUserId}`); const r = await lookupVitaBarcode('medication', '8692222222225'); return { found: r.found, steps: r.steps, aiSkipped: r.aiSkipped }; });
 log('İlaç: veri paylaşım onayı yokken Gemini\'ye, hiçbir durumda Open Food Facts\'e gidilmez', !g2.found && g2.aiSkipped && !g2.steps.includes('openfacts') && NET.gemini.length === 0 && NET.off.length === 0, JSON.stringify(g2));

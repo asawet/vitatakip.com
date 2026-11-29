@@ -540,3 +540,14 @@ html.vl-pending #vitaLegalOnboarding { position: fixed; inset: 0; z-index: 10001
 html[data-theme="dark"] .vtm-skt { background: rgba(148,163,184,.14); color: #cbd5e1; }
 html[data-theme="dark"] .vtm-skt.is-soon { background: rgba(245,158,11,.16); color: #fcd34d; }
 html[data-theme="dark"] .vtm-skt.is-expired { background: rgba(244,63,94,.16); color: #fda4af; }
+/* Paylaşımlı takviye barkodu: tercih ve "doğru mu?" sorusu (js/app/10, js/app/18a VitaSharedBarcodes) */
+.vsh-pref { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; font-size: 12px; font-weight: 700; color: var(--vt-text); cursor: pointer; }
+.vsh-pref input { width: 18px; height: 18px; margin-top: 1px; flex: none; accent-color: #0f766e; }
+.vsh-pref small { display: block; font-weight: 500; color: var(--vt-text-muted); }
+.vsh-verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-weight: 700; }
+.vsh-verdict button { min-height: 34px; padding: 0 12px; border-radius: 10px; border: 1.5px solid currentColor; background: transparent; color: inherit; font-size: 12px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.vsh-verdict button:disabled { opacity: .5; cursor: wait; }
+.vad-tag[data-tone="ok"] { background: #dcfce7; color: #166534; }
+.vad-tag[data-tone="no"] { background: #ffe4e6; color: #9f1239; }
+html[data-theme="dark"] .vad-tag[data-tone="ok"] { background: rgba(34,197,94,.16); color: #86efac; }
+html[data-theme="dark"] .vad-tag[data-tone="no"] { background: rgba(244,63,94,.16); color: #fda4af; }
