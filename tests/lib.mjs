@@ -8,6 +8,8 @@ export async function boot(opts = {}) {
   await p.setViewport({ width: 400, height: 850 });
   const errs = [];
   p.on('pageerror', e => errs.push('PAGEERR ' + e.message));
+  // Güvenlik kuralının (CSP, index.html) engellediği her şey hata sayılır: kural uygulamada bir şeyi bozarsa testler yakalar
+  p.on('console', m => { if (/Content Security Policy/i.test(m.text())) errs.push('CSP ' + m.text().slice(0, 200)); });
   await p.evaluateOnNewDocument(() => { localStorage.setItem('vitatakip_legal_accepted', 'true'); });
   // Varsayılan tema "Sistem": testler işletim sisteminin koyu/açık ayarından bağımsız olsun (açık)
   await p.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);

@@ -3,7 +3,11 @@
 <html lang="tr">
 <head>
 <!-- Gizlilik (CSP connect-src): sayfa yalnızca kendi adresine, bulut hesabı seçilirse VitaTakip'in Supabase projesine (Frankfurt; RLS ile herkes yalnız kendi verisi), kullanıcı kendi anahtarını girerse Google Gemini API'ye ve ürün kataloglarına (Open Food/Products Facts) bağlanabilir. -->
-<meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://lwcdtfwtecomsvucmipp.supabase.co wss://lwcdtfwtecomsvucmipp.supabase.co https://generativelanguage.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org; form-action 'self'">
+<!-- Güvenlik (2026-11-29 denetimi): betik/görsel/yazı tipi/işçi yalnız kendi adresinden; eklenti (object), çerçeve ve <base> ile
+     adres kaydırma kapalı. 'unsafe-inline': index.html'deki onclick="…" öznitelikleri; 'unsafe-eval': HEIC dönüştürücü (heic2any,
+     Emscripten) new Function ister — kaldırılırsa Android'de iPhone fotoğrafı açılmaz. XSS'e karşı asıl koruma kaçışlı yazımdır
+     (tests/guvenlik-xss*.mjs); bu kural ek katmandır (özellikle connect-src: sayfa verisi yalnız bu adreslere gidebilir). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; connect-src 'self' https://lwcdtfwtecomsvucmipp.supabase.co wss://lwcdtfwtecomsvucmipp.supabase.co https://generativelanguage.googleapis.com https://world.openfoodfacts.org https://world.openproductsfacts.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; upgrade-insecure-requests">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
 <!-- Ana ekrana eklenebilir web sayfası (PWA): statik site (uygulama sunucusu yok); isteğe bağlı bulut hesabı Supabase ile (js/bulut*.js). Servis çalışanı yalnızca bu sitenin dosyalarını önbelleğe alır -->
 <link rel="manifest" href="./manifest.json">
@@ -40,6 +44,7 @@
 <meta content="VitaTakip" name="apple-mobile-web-app-title"/>
 <meta content="#0f172a" name="theme-color"/>
 <meta content="light" name="color-scheme"/>
+<script>/* Tıklama kandırmacasına (clickjacking) karşı: başka sitenin çerçevesinde açılırsa kendini üst pencereye taşır (GitHub Pages X-Frame-Options/frame-ancestors başlığı veremez) */(function(){try{if(window.top!==window.self){document.documentElement.style.visibility="hidden";window.top.location.replace(window.location.href);}}catch(e){document.documentElement.style.visibility="hidden";}})();</script>
 <script>/* Tema: sayfa çizilmeden uygulanır (beyaz parlama olmasın). Ayrıntı: js/tema.js */(function(){try{var t=localStorage.getItem("vitatakip_theme")||"system";if(t==="dark"||(t==="system"&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches)){document.documentElement.setAttribute("data-theme","dark");}}catch(e){}})();</script>
 <script>/* İlk açılış yasal onay kartı (js/legal-onboarding.js): onay yoksa kart ilk çizimde görünür */(function(){try{if(localStorage.getItem("vitatakip_legal_accepted")!=="true")document.documentElement.classList.add("vl-pending")}catch(e){document.documentElement.classList.add("vl-pending")}})();</script>
 <script>/* Yazı ve simge boyutu: sayfa çizilmeden uygulanır. Ayrıntı: js/boyut-ayari.js */(function(){try{var v=Number(localStorage.getItem("vitatakip_text_scale"));if(v>0&&v!==1){var s=[1,1.15,1.3].reduce(function(b,x){return Math.abs(x-v)<Math.abs(b-v)?x:b},1),r=document.documentElement.style;r.setProperty("--vt-text-scale",String(s));r.setProperty("--vt-icon-scale",String(s));}}catch(e){}})();</script>
@@ -49,12 +54,12 @@
 <!-- Font Awesome 6 CDN -->
 <link rel="preload" href="./vendor/fontawesome/webfonts/fa-solid-900.woff2" as="font" type="font/woff2" crossorigin=""/><!-- Ö12: giriş ekranında simgeler kare görünmesin (yazı tipi tanımı js/lazy-icon-fonts.js ile gelir) -->
 <!-- build:css -->
-<link rel="stylesheet" href="./css/app.css?v=761af5395d">
-<script defer src="./js/app.0.js?v=761af5395d"></script>
-<script defer src="./js/app.1.js?v=761af5395d"></script>
-<script defer src="./js/app.2.js?v=761af5395d"></script>
-<script defer src="./js/app.3.js?v=761af5395d"></script>
-<script defer src="./js/app.4.js?v=761af5395d"></script>
+<link rel="stylesheet" href="./css/app.css?v=0dcfb4e32e">
+<script defer src="./js/app.0.js?v=0dcfb4e32e"></script>
+<script defer src="./js/app.1.js?v=0dcfb4e32e"></script>
+<script defer src="./js/app.2.js?v=0dcfb4e32e"></script>
+<script defer src="./js/app.3.js?v=0dcfb4e32e"></script>
+<script defer src="./js/app.4.js?v=0dcfb4e32e"></script>
 <!-- /build:css -->
 <!-- Chart.js loads only if a trend chart is needed. -->
 <!-- PDF.js loads only when a user selects a PDF for analysis. -->

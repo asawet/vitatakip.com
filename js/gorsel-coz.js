@@ -74,6 +74,7 @@
     if (!file) throw new Error("Fotoğraf seçilmedi.");
     if (!file.size) throw new Error("Fotoğraf telefonda değil (bulutta olabilir). Önce galeriye indirip yeniden seçin.");
     if (!isImageFile(file)) throw new Error("Lütfen bir fotoğraf (JPEG, PNG, WebP, HEIC) seçin.");
+    if (file.size > 50 * 1024 * 1024) throw new Error("Fotoğraf çok büyük (50 MB üstü). Daha küçük bir fotoğraf seçin.");
     // Önce tarayıcının kendi çözücüsü (Safari HEIC'i doğrudan açar); olmazsa HEIC dönüştürücü.
     var src = await decodeBlob(file, maxSide);
     if (!src && (looksHeicByName(file) || await looksHeicBySignature(file))) {

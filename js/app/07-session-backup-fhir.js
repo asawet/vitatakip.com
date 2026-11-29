@@ -654,9 +654,23 @@ function checkMidnightReset(userId) {
       return vitaOptionalScriptPromises[url];
     }
 
+    // Güvenlik (2026-11-29 denetimi): boyut ve tür sınırı; pdf.js 3.11 CVE-2024-4367 (zararlı yazı tipiyle kod çalıştırma)
+    // için isEvalSupported:false. Uygulama yalnız metin çıkarır (sayfa çizmez); ayar davranışı değiştirmez.
+    const VITA_PDF_MAX_BYTES = 20 * 1024 * 1024, VITA_PDF_MAX_PAGES = 60;
     async function handlePdfUpload(event) {
       const file = event.target.files[0];
       if (!file) return;
+      if (file.size > VITA_PDF_MAX_BYTES) {
+        showToast("Dosya çok büyük", "e-Nabız PDF'i 20 MB'tan büyük olamaz.", "error");
+        event.target.value = ""; return;
+      }
+      try {
+        const head = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
+        if (!String.fromCharCode.apply(null, head).includes("%PDF-")) {
+          showToast("PDF değil", "Lütfen e-Nabız'dan indirdiğiniz PDF dosyasını seçin.", "error");
+          event.target.value = ""; return;
+        }
+      } catch (_) {}
 
       const dropArea = document.getElementById("pdfUploadDropzoneArea");
       const loadingBox = document.getElementById("pdfLoadingStatus");
@@ -673,11 +687,11 @@ function checkMidnightReset(userId) {
         fileReader.onload = async function() {
           try {
             const typedArray = new Uint8Array(this.result);
-            const loadingTask = pdfjsLib.getDocument({ data: typedArray });
+            const loadingTask = pdfjsLib.getDocument({ data: typedArray, isEvalSupported: false, enableXfa: false, disableFontFace: true });
             const pdfDoc = await loadingTask.promise;
             const reconstructedLines = [];
 
-            for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+            for (let pageNum = 1; pageNum <= Math.min(pdfDoc.numPages, VITA_PDF_MAX_PAGES); pageNum++) {
               const page = await pdfDoc.getPage(pageNum);
               const textContent = await page.getTextContent();
               const items = textContent.items;
