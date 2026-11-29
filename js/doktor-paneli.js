@@ -74,6 +74,7 @@
       li.appendChild(btn);
       ul.appendChild(li);
     });
+    if (window.VitaNotify) VitaNotify.decorateDoctor(); // hastadan okunmamış yanıt rozeti (js/bildirim-merkezi.js)
   }
 
   async function loadPatients() {
@@ -212,6 +213,7 @@
   async function loadDetail(patientId, silent) {
     var pt = lastPatients.find(function (p) { return p.patient_id === patientId; }); if (!pt) return;
     selected = { id: patientId, full_name: pt.full_name };
+    if (window.VitaNotify) VitaNotify.doctorSeen(patientId); // hasta açıldı: yanıtları görüldü
     renderPatients(lastPatients);
     var panel = $("vdpDetailPanel"); if (panel) panel.classList.remove("hidden");
     var view = $("view-doctor"); if (view) view.classList.add("vdp-has-detail");

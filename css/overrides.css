@@ -557,3 +557,6 @@ html[data-theme="dark"] .vad-tag[data-tone="no"] { background: rgba(244,63,94,.1
 .vsa-scan-hint { position: absolute; left: 8px; right: 8px; top: 8px; margin: 0; padding: 8px 10px; border-radius: 10px; background: rgba(15,23,42,.85); color: #f8fafc; font-size: 12px; line-height: 1.45; z-index: 3; }
 .vsa-scan-hint.hidden { display: none; }
 .vsa-scan-hint button { border: 0; padding: 0; background: none; color: #5eead4; font: inherit; font-weight: 800; text-decoration: underline; cursor: pointer; }
+
+/* Doktor paneli: hastadan okunmamış yanıt rozeti (js/bildirim-merkezi.js) */
+.vdp-unread { margin-left: auto; margin-right: 6px; padding: 2px 8px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 11px; font-weight: 800; white-space: nowrap; }

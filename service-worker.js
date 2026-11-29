@@ -1,17 +1,17 @@
 /* VitaTakip servis çalışanı — çevrimdışı açılış ve hızlı önbellek.
    Sunucu yoktur; yalnızca bu sitenin kendi dosyaları önbelleğe alınır. Kullanıcı verileri (localStorage/IndexedDB)
    burada tutulmaz. CACHE_VERSION ve CORE_FILES `node tools/build.mjs` ile otomatik güncellenir. */
-const CACHE_VERSION = 'vitatakip-d1ee0922db';
+const CACHE_VERSION = 'vitatakip-be43cbc88d';
 const CORE_FILES = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./css/app.css?v=d1ee0922db",
-  "./js/app.0.js?v=d1ee0922db",
-  "./js/app.1.js?v=d1ee0922db",
-  "./js/app.2.js?v=d1ee0922db",
-  "./js/app.3.js?v=d1ee0922db",
-  "./js/app.4.js?v=d1ee0922db",
+  "./css/app.css?v=be43cbc88d",
+  "./js/app.0.js?v=be43cbc88d",
+  "./js/app.1.js?v=be43cbc88d",
+  "./js/app.2.js?v=be43cbc88d",
+  "./js/app.3.js?v=be43cbc88d",
+  "./js/app.4.js?v=be43cbc88d",
   "./icons/apple-touch-icon.png",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
@@ -54,6 +54,19 @@ self.addEventListener('activate', event => {
     await Promise.all(keys.filter(k => k.startsWith('vitatakip-') && k !== CACHE_VERSION).map(k => caches.delete(k)));
     await self.clients.claim();
   })());
+});
+
+// Uygulama KAPALIYKEN bildirim (Web Push; supabase/functions/bildirim-gonder). İçerik sunucuda şifrelenir (RFC 8291).
+// Aynı "tag" ile gelen bildirim (ör. uygulama açıkken yerel hatırlatma da çıktıysa) üst üste binmez, yerini alır.
+self.addEventListener('push', event => {
+  let m = {};
+  try { m = event.data ? event.data.json() : {}; } catch (_) { m = { body: event.data ? event.data.text() : '' }; }
+  const title = String(m.title || 'VitaTakip').slice(0, 80);
+  const url = /^\.\/#view-[a-z-]+$/.test(String(m.url || '')) ? m.url : './';
+  event.waitUntil(self.registration.showNotification(title, {
+    body: String(m.body || '').slice(0, 200), tag: String(m.tag || 'vita').slice(0, 60), renotify: true,
+    icon: './icons/icon-192.png', badge: './icons/icon-192.png', data: { url }
+  }));
 });
 
 self.addEventListener('notificationclick', event => {

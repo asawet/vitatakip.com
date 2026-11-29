@@ -1718,9 +1718,9 @@ function getDoctorReportMode() {
 
     /* Bildirim gösterimi: önce servis çalışanı (Android Chrome'da "new Notification()" yasak, yalnızca bu yol çalışır),
        olmazsa klasik Notification. Aynı "tag" ile tekrar eden bildirim üst üste binmez. */
-    async function vitaShowNotification(title, body, tag) {
+    async function vitaShowNotification(title, body, tag, url) {
       if (!("Notification" in window) || !isNotificationPermissionGranted()) return false;
-      const options = { body, tag, icon: "./icons/icon-192.png", badge: "./icons/icon-192.png", renotify: false, data: { url: "./#view-home" } };
+      const options = { body, tag, icon: "./icons/icon-192.png", badge: "./icons/icon-192.png", renotify: false, data: { url: url || "./#view-home" } };
       try {
         if (navigator.serviceWorker && typeof navigator.serviceWorker.getRegistration === "function") {
           const reg = await navigator.serviceWorker.getRegistration();

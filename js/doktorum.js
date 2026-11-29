@@ -269,7 +269,8 @@
       updateUnread(uid, requests, notes, replies);
       renderDirectory();
       renderRequests(requests);
-      announce(uid, requests);
+      // Yeni istek / not / doktor yanıtı: bir kez bildirim kutusu + sistem bildirimi (js/bildirim-merkezi.js)
+      if (window.VitaNotify) VitaNotify.patient(uid, requests, notes, replies); else announce(uid, requests);
       setSummary((requests.length ? requests.length + " erişim isteği · " : "") + (doctors.length ? doctors.length + " doktor erişebiliyor" + (notes.length ? " · " + notes.length + " not" : "") : "Erişim izni yok"));
       if (res[0] && res[0].error) setMsg("Doktor listesi alınamadı. Lütfen daha sonra tekrar deneyin.", "error");
     } catch (e) {

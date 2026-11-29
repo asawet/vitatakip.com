@@ -72,6 +72,13 @@ export const fakeCloudPreload = () => {
       const uid = curUid(); const u = Object.values(users).find(x => x.id === uid);
       // Doktor paneli: __fakeDoctors = { 'DR-4829': { id, full_name, verified } }; bağlantılar/notlar localStorage'da
       const links = J('__fakeLinks', []); const saveLinks = l => localStorage.setItem('__fakeLinks', JSON.stringify(l));
+      // Web Push aboneliği (sunucu: supabase/migrations/20261129120000_bildirim_push.sql)
+      if (name === 'push_subscribe' || name === 'push_unsubscribe') {
+        if (!uid) return { data: null, error: { code: '42501', message: 'unauthorized' } };
+        const subs = J('__fakePushSubs', []).filter(x => x.endpoint !== (args || {}).p_endpoint);
+        if (name === 'push_subscribe') subs.push({ user_id: uid, endpoint: args.p_endpoint, tz: args.p_tz, reminders: args.p_reminders });
+        localStorage.setItem('__fakePushSubs', JSON.stringify(subs)); return { data: true, error: null };
+      }
       if (name === 'grant_doctor_access') {
         let c = String((args || {}).p_code || '').trim().toUpperCase();
         if (!/^DR-?\d{4,6}$/.test(c)) return { data: { ok: false, reason: 'bad_code' }, error: null };
@@ -254,6 +261,15 @@ export const fakeCloudPreload = () => {
           const fresh = VitaCloud.generateRecoveryCode(); rec[u.id] = await VitaCloud.hashRecoveryCode(fresh); localStorage.setItem('__fakeRecovery', JSON.stringify(rec));
           return { data: { ok: true, code: fresh }, error: null };
         }
+        // bildirim-gonder (Web Push): "key" sabit sahte anahtar; "test" çağrıları __pushTests'e yazılır
+        if (name === 'bildirim-gonder') {
+          const b = (opts && opts.body) || {};
+          if (b.kind === 'key') return { data: { publicKey: 'BD3hBZuOsuqs_klRS_C90egeat6eA54JEHdT8sjtgfvFJ9PbiaL3mnXDsS-2E1US6QkJ53Qi6q_rJvRPeRg_D-4' }, error: null };
+          if (b.kind === 'test') { const me = curUid(); if (!me) return { data: null, error: { message: 'unauthorized' } }; (window.__pushTests = window.__pushTests || []).push(me); return { data: { ok: true, devices: 1, sent: 1 }, error: null }; }
+          return { data: null, error: { name: 'FunctionsHttpError', message: 'forbidden' } };
+        }
+        // Tanınmayan fonksiyon adı hesap SİLMEZ (eskiden her bilinmeyen ad hesap-sil sayılıyordu)
+        if (name !== 'hesap-sil') return { data: null, error: { name: 'FunctionsHttpError', message: 'Function not found: ' + name } };
         if (window.__deleteFails) return { data: null, error: { name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code' } };
         const uid = curUid(); if (!uid) return { data: null, error: { message: 'unauthorized' } };
         Object.keys(users).forEach(e => { if (users[e].id === uid) delete users[e]; }); localStorage.setItem('__fakeUsers', JSON.stringify(users));
