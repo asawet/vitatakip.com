@@ -39,7 +39,7 @@ await p.evaluate(() => handleLogout()); await sleep(300);
 await p.evaluate(id => { window.__verifiedDoctors = [id]; }, doctorUid);
 await signup('patient', 'Hasta Pelin', 'pelin', 'hasta1234');
 await p.evaluate(() => {
-  state.user = { ...state.user, age: 34, gender: 'K', height: 165, weight: 62, profileCompleted: true };
+  state.user = { ...state.user, age: 34, gender: 'K', height: 165, weight: 62, profileCompleted: true, chronic: ['blood_thinner', 'levothyroxine'] };
   state.supplements.push({ id: 's1', name: 'D3 Damla', timing: 'Sabah', scheduleTime: '08:00', doseText: 'Günde 1 damla', aclikDurumu: 'Tok karnına', scheduleDays: [] });
   state.supplements.push({ id: 's2', name: '<img src=x onerror="window.__xss=1">Kötü Ad', timing: 'Akşam', scheduleTime: '21:00', scheduleDays: [] });
   state.labHistory.push({ id: 'l1', date: '2026-10-01', timestamp: Date.parse('2026-10-01T09:00:00'), d3: 14, b12: 310, references: { d3: '30–100 ng/mL' } });
@@ -71,6 +71,7 @@ const s4 = await p.evaluate(() => {
   return { t, listHidden: document.getElementById('vdpListPanel').getClientRects().length === 0, xss: window.__xss || 0, imgs: document.getElementById('vdpDetail').querySelectorAll('img').length };
 });
 log('Ayrıntı: profil (34 yaş, Kadın, 165 cm · 62 kg)', /34 yaş/.test(s4.t) && /Kadın/.test(s4.t) && /165 cm · 62 kg/.test(s4.t), s4.t.slice(0, 120));
+log('Kronik durumlar Türkçe etiketle (ham kod "blood_thinner" görünmez)', /Kan Sulandırıcı İlaç/.test(s4.t) && /Tiroid İlacı/.test(s4.t) && !/blood_thinner|levothyroxine/.test(s4.t), s4.t.slice(s4.t.indexOf('Kronik'), s4.t.indexOf('Kronik') + 90));
 log('Ayrıntı: takviyeler (saat, doz, aç/tok) ve ilaç', /D3 Damla/.test(s4.t) && /08:00 · Günde 1 damla · Tok karnına/.test(s4.t) && /Euthyrox 50 mcg/.test(s4.t), '');
 log('Ayrıntı: son tahlil tablosu (değer, önceki değer, laboratuvar referansı) — en yeni kayıt', /Son tahlil: 15 Kasım 2026 · toplam 2 kayıt/.test(s4.t) && /25-OH D Vitamini\s*22 ng\/mL \(önceki 14\)/.test(s4.t) && /30–100 ng\/mL/.test(s4.t), (s4.t.match(/Son tahlil[^\n]*/) || [''])[0]);
 log('Ayrıntı: belirtiler okunur adlarla, hastanın doktora notu', !/numbness|brain_fog/.test(s4.t) && /Sabahları yorgunum/.test(s4.t), '');

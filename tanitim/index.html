@@ -100,6 +100,15 @@ details p{margin:0 0 16px;color:var(--muted)}
 footer{padding:28px 0 40px;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
 footer .wrap{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between}
 footer a{text-decoration:none;font-weight:700;color:var(--brand)}
+.videos{display:grid;gap:28px}
+.vid{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:18px;box-shadow:var(--shadow)}
+.vid h3{margin:0 0 4px;font-size:20px;letter-spacing:-.01em}
+.vid p{margin:0 0 14px;color:var(--muted);font-size:15px}
+.vid video{display:block;width:100%;background:#0f172a}
+.vid .v-tel{width:min(300px,78vw);margin-inline:auto;border-radius:30px;aspect-ratio:780/1688;border:10px solid #020617;box-shadow:0 30px 60px -30px rgba(0,0,0,.7)}
+.vid .v-masa{display:none;border-radius:16px;aspect-ratio:16/9}
+.vid .meta{margin:12px 0 0;font-size:13px;color:var(--muted);text-align:center}
+@media (min-width:900px){.videos{grid-template-columns:1fr 1fr}.vid .v-tel{display:none}.vid .v-masa{display:block}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}.phone{transform:none}}
 </style>
 </head>
@@ -121,7 +130,7 @@ footer a{text-decoration:none;font-weight:700;color:var(--brand)}
         <p class="lead">Ne zaman neyi alacağınızı, tahlil sonuçlarınızın nasıl değiştiğini ve doktorunuza ne soracağınızı düzenli bir şekilde görün.</p>
         <div class="cta">
           <a class="btn btn-primary" href="../">Hemen başla</a>
-          <a class="btn btn-ghost" href="#nasil">Nasıl çalışır?</a>
+          <a class="btn btn-ghost" href="#videolar">Videoyu izle</a>
         </div>
         <ul class="facts">
           <li>Reklam yok</li>
@@ -132,6 +141,41 @@ footer a{text-decoration:none;font-weight:700;color:var(--brand)}
       <div class="phone"><img src="../img/tanitim/ana-sayfa.webp" alt="VitaTakip ana sayfası: günlük takviye çizelgesi, sıvı hedefi ve belirti hatırlatması" width="390" height="844" fetchpriority="high"/></div>
     </div>
   </div>
+
+  <section id="videolar">
+    <div class="wrap">
+      <h2>Videolu tanıtım</h2>
+      <p class="sub">Uygulamanın gerçek ekranlarından kısa anlatım. Telefonda telefon görünümü, bilgisayarda bilgisayar görünümü oynar.</p>
+      <div class="videos">
+        <article class="vid">
+          <h3>Hastalar için</h3>
+          <p>Takviye ve ilaç takibi, etkileşim uyarıları, tahliller, belirtiler, Klinik Analiz ve doktor raporu.</p>
+          <video class="v-tel" controls playsinline preload="none" poster="../video/tanitim-hasta-tel.jpg" aria-label="Hastalar için — telefon görünümü">
+            <source src="../video/tanitim-hasta-tel.mp4" type="video/mp4"/>
+            <track kind="subtitles" srclang="tr" label="Türkçe" src="../video/tanitim-hasta-tel.vtt" default/>
+          </video>
+          <video class="v-masa" controls playsinline preload="none" poster="../video/tanitim-hasta-masa.jpg" aria-label="Hastalar için — bilgisayar görünümü">
+            <source src="../video/tanitim-hasta-masa.mp4" type="video/mp4"/>
+            <track kind="subtitles" srclang="tr" label="Türkçe" src="../video/tanitim-hasta-masa.vtt" default/>
+          </video>
+          <p class="meta">Yaklaşık 2,5 dakika · Türkçe seslendirme ve alt yazı · Görüntüdeki kişiler ve değerler örnektir</p>
+        </article>
+        <article class="vid">
+          <h3>Doktorlar için</h3>
+          <p>Doktor paneli: hasta izni, hasta kayıtlarını okuma, not yazma ve yazışma.</p>
+          <video class="v-tel" controls playsinline preload="none" poster="../video/tanitim-doktor-tel.jpg" aria-label="Doktorlar için — telefon görünümü">
+            <source src="../video/tanitim-doktor-tel.mp4" type="video/mp4"/>
+            <track kind="subtitles" srclang="tr" label="Türkçe" src="../video/tanitim-doktor-tel.vtt" default/>
+          </video>
+          <video class="v-masa" controls playsinline preload="none" poster="../video/tanitim-doktor-masa.jpg" aria-label="Doktorlar için — bilgisayar görünümü">
+            <source src="../video/tanitim-doktor-masa.mp4" type="video/mp4"/>
+            <track kind="subtitles" srclang="tr" label="Türkçe" src="../video/tanitim-doktor-masa.vtt" default/>
+          </video>
+          <p class="meta">Yaklaşık 1 dakika 15 saniye · Türkçe seslendirme ve alt yazı · Görüntüdeki kişiler ve değerler örnektir</p>
+        </article>
+      </div>
+    </div>
+  </section>
 
   <section id="ozellikler">
     <div class="wrap">

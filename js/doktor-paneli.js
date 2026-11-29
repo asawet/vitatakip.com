@@ -129,7 +129,9 @@
       kv(dl, "Boy / Kilo", u.height && u.weight ? fmtNum(u.height) + " cm · " + fmtNum(u.weight) + " kg" : "");
       kv(dl, "VKİ", u.bmi ? fmtNum(u.bmi) + (u.bmiCategory ? " (" + u.bmiCategory + ")" : "") : "");
     } else prof.appendChild(el("p", "vdp-muted", "Hasta profilini henüz tamamlamadı; yaş, cinsiyet, boy ve kilo bilinmiyor."));
-    kv(dl, "Kronik durumlar", Array.isArray(u.chronic) && u.chronic.length ? u.chronic.join(", ") : "");
+    // Kodlar (blood_thinner…) Türkçe etiketiyle; ham kod gösterilmez (02-navigation VITA_CHRONIC_LABELS)
+    var chronicLabel = function (c) { try { return typeof getVitaChronicLabel === "function" ? getVitaChronicLabel(c) : String(c); } catch (_) { return String(c); } };
+    kv(dl, "Kronik durumlar", Array.isArray(u.chronic) && u.chronic.length ? u.chronic.map(chronicLabel).join(", ") : "");
     prof.appendChild(dl); box.appendChild(prof);
 
     var sup = section("Takviyeler", "fa-capsules");
