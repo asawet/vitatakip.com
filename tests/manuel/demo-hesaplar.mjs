@@ -5,7 +5,8 @@
      (SQL: doktoru onayla — betik çıktısındaki komut)
      VT_PORT=8090 node tests/manuel/demo-hesaplar.mjs doldur → uygulama üzerinden giriş yapıp verileri girer,
                                                  hastalar doktora kodla izin verir, doktor not yazar, hasta yanıtlar
-   Rehberler: js/sunum-rehberi.js (hasta1 = Ayşe, hasta2 = Mehmet, doktor = Dr. Zeynep). Kişiler kurgusaldır. */
+   Rehberler: js/sunum-rehberi.js — vaka rehberi hasta1 = Ayşe, hasta2 = Mehmet (demo_rehber); Dr. Zeynep her doktor
+   gibi Doktor Rehberi'ni görür (account_type). Kişiler kurgusaldır. */
 import fs from 'fs';
 const URL_ = 'https://lwcdtfwtecomsvucmipp.supabase.co';
 const KEY = 'sb_publishable_uEuZcSl_XxSXxhy3rHSvmQ_LvrX4lMo'; // herkese açık anahtar (js/bulut.js)

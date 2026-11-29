@@ -10,7 +10,8 @@ export async function boot(opts = {}) {
   p.on('pageerror', e => errs.push('PAGEERR ' + e.message));
   // Güvenlik kuralının (CSP, index.html) engellediği her şey hata sayılır: kural uygulamada bir şeyi bozarsa testler yakalar
   p.on('console', m => { if (/Content Security Policy/i.test(m.text())) errs.push('CSP ' + m.text().slice(0, 200)); });
-  await p.evaluateOnNewDocument(() => { localStorage.setItem('vitatakip_legal_accepted', 'true'); });
+  // Hesaba özel rehber kartı ilk girişte kendiliğinden açılmasın (testlerin tıklamalarını örtmesin); tests/sunum-rehberi.mjs geri açar
+  await p.evaluateOnNewDocument(() => { localStorage.setItem('vitatakip_legal_accepted', 'true'); localStorage.setItem('vitatakip_rehber_otomatik', 'kapali'); });
   // Varsayılan tema "Sistem": testler işletim sisteminin koyu/açık ayarından bağımsız olsun (açık)
   await p.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
   if (opts.preload) await p.evaluateOnNewDocument(opts.preload, opts.preloadArg);

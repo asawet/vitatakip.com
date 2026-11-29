@@ -8,7 +8,7 @@ const { b, p, errs } = await boot({ register: false });
 await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 }); p.setDefaultTimeout(30000); p.on('dialog', d => d.accept());
 const fill = (id, v) => p.evaluate((id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, id, v);
 const close = () => p.evaluate(() => { try { closeProfileModal(); } catch (e) {} try { finishVitaSpotlightTour(true); } catch (e) {} });
-for (const k of ['ayse', 'mehmet', 'zeynep']) {
+for (const k of (process.env.VT_ACC || 'ayse,mehmet,zeynep').split(',')) {
   const a = acc[k];
   await p.evaluate(() => { openAuthModal(); VitaAuthUI.showCloud(); VitaAuthUI.setMode('login'); });
   await fill('cloudInputIdentifier', a.username); await fill('cloudInputPassword', a.password);

@@ -54,12 +54,12 @@
 <!-- Font Awesome 6 CDN -->
 <link rel="preload" href="./vendor/fontawesome/webfonts/fa-solid-900.woff2" as="font" type="font/woff2" crossorigin=""/><!-- Ö12: giriş ekranında simgeler kare görünmesin (yazı tipi tanımı js/lazy-icon-fonts.js ile gelir) -->
 <!-- build:css -->
-<link rel="stylesheet" href="./css/app.css?v=b7e57a95b5">
-<script defer src="./js/app.0.js?v=b7e57a95b5"></script>
-<script defer src="./js/app.1.js?v=b7e57a95b5"></script>
-<script defer src="./js/app.2.js?v=b7e57a95b5"></script>
-<script defer src="./js/app.3.js?v=b7e57a95b5"></script>
-<script defer src="./js/app.4.js?v=b7e57a95b5"></script>
+<link rel="stylesheet" href="./css/app.css?v=d80e8ba67c">
+<script defer src="./js/app.0.js?v=d80e8ba67c"></script>
+<script defer src="./js/app.1.js?v=d80e8ba67c"></script>
+<script defer src="./js/app.2.js?v=d80e8ba67c"></script>
+<script defer src="./js/app.3.js?v=d80e8ba67c"></script>
+<script defer src="./js/app.4.js?v=d80e8ba67c"></script>
 <!-- /build:css -->
 <!-- Chart.js loads only if a trend chart is needed. -->
 <!-- PDF.js loads only when a user selects a PDF for analysis. -->
@@ -246,7 +246,7 @@
 </button>
 <button class="hidden w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[11px] font-bold text-amber-200 hover:bg-navy-800 transition cursor-pointer" id="drawer-nav-sunum" onclick="closeAppDrawer(); if (window.VitaSunum) VitaSunum.open();" type="button">
 <i class="fa-solid fa-microphone text-amber-400 w-4 text-center"></i>
-<span>Sunum Rehberi</span>
+<span id="drawer-nav-sunum-label">Hesabıma özel rehber</span>
 </button>
 <button class="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[11px] font-bold text-sky-200 hover:bg-navy-800 transition cursor-pointer" id="drawer-nav-feedback" onclick="closeAppDrawer(); openVitaFeedback()" type="button">
 <i class="fa-solid fa-comment-dots text-sky-400 w-4 text-center"></i>

@@ -604,9 +604,10 @@ html[data-theme="dark"] .vam-edit-banner { background: rgba(8,145,178,.15); bord
 html[data-theme="dark"] .vdr-mynotes-input { background: #0f172a; color: #e2e8f0; border-color: #334155; }
 
 /* Sunum rehberi (js/sunum-rehberi.js): altta küçük katlanır kart; projeksiyonda notlar kapalı başlar */
-.vsr { position: fixed; z-index: 9000; left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); max-width: 420px; margin: 0 auto;
+.vsr { position: fixed; z-index: 45; /* pencerelerin (giriş, profil: 50) altında */ left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); max-width: 420px; margin: 0 auto;
   background: #0f172a; color: #e2e8f0; border: 1px solid #334155; border-radius: 16px; padding: 10px 12px; box-shadow: 0 12px 32px rgba(2, 6, 23, .45); font-size: 13px; }
-.vsr.is-min { left: auto; right: 12px; padding: 0; background: transparent; border: 0; box-shadow: none; max-width: none; }
+/* Küçük düğme SOL altta: sağ alttaki yapay zekâ düğmesi ve bildirimlerle çakışmaz */
+.vsr.is-min { left: 12px; right: auto; margin: 0; padding: 0; background: transparent; border: 0; box-shadow: none; max-width: none; }
 .vsr-pill { display: inline-flex; align-items: center; gap: 6px; background: #f59e0b; color: #1f2937; font-weight: 800; border-radius: 999px; padding: 8px 14px; box-shadow: 0 8px 20px rgba(2, 6, 23, .35); }
 .vsr-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .vsr-who { font-size: 11px; font-weight: 700; color: #fbbf24; }
@@ -625,5 +626,5 @@ html[data-theme="dark"] .vdr-mynotes-input { background: #0f172a; color: #e2e8f0
 .vsr-btn:disabled { opacity: .4; }
 .vsr-hl { outline: 3px solid #f59e0b !important; outline-offset: 3px; border-radius: 12px; animation: vsrPulse 1.6s ease-in-out 3; }
 @keyframes vsrPulse { 50% { outline-color: rgba(245, 158, 11, .25); } }
-@media (min-width: 1024px) { .vsr { left: auto; right: 24px; bottom: 24px; width: 380px; } }
+@media (min-width: 1024px) { .vsr { left: auto; right: 24px; bottom: 56px; width: 380px; } .vsr.is-min { left: 24px; right: auto; bottom: 56px; width: auto; } }
 @media print { .vsr { display: none !important; } }

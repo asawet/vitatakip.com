@@ -1,131 +1,245 @@
-/* SUNUM REHBERİ (üniversite sunumu, ~10 dk): hesaba özel adım adım tanıtım kartı.
-   Hangi hesap hangi rehberi görür:
-   - yönetici (profiles.is_admin)            → "yonetici": boş uygulamanın tanıtımı + yönetici paneli (~2 dk)
-   - demo hesap (kayıt bilgisi demo_rehber)  → "hasta1" | "hasta2" | "doktor" (hesaplar kayıtta bu bilgiyle açıldı)
-   Başka hiçbir hesapta görünmez. Rehber içeriği gizli değildir (yalnız gösterim kısıtı); veri yetkisi sunucuda.
-   Kart: altta küçük, katlanır. Ekranda yalnız adım adı ve tek cümle görünür; konuşma notları "Notlarım" ile açılır
-   (projeksiyonda izleyici görmesin diye kapalı başlar). "Göster": ilgili ekranı açar ve yeri vurgular. */
+/* HESABA ÖZEL REHBER KARTI (adım adım, altta küçük katlanır kart). Hangi hesap hangi rehberi görür:
+   - yönetici (profiles.is_admin)          → "tanitim": Uygulama Tanıtımı — bölüm bölüm uygulamanın ne yaptığı
+                                              (tahlil PDF/elle, belirtiler ve görsel örnekler, analiz, rapor, ayarlar…)
+   - HER doktor hesabı (account_type)      → "doktor": Doktor Rehberi — doktor panelinin kullanımı (kalıcı özellik)
+   - demo hasta (kayıt bilgisi demo_rehber) → "hasta1" | "hasta2": Vaka Rehberi — O HASTAYA özgü "neden?":
+                                              uygulama neden bu uyarıyı verdi, neden bu testleri önerdi. Gerekçeler
+                                              uygulamanın o hasta için ürettiği metinlerden alındı (2026-11-29).
+   Başka hesapta görünmez (sıradan hasta: yok). İçerik gizli değildir; veri yetkisi sunucuda.
+   Ekranda adım adı + tek cümle görünür; ayrıntı/konuşma notları "Notlarım"/"Ayrıntı" ile açılır (kapalı başlar).
+   "Göster": önceki adımın açtığı pencereleri kapatır, ilgili ekranı açar ve yeri vurgular. */
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var q = function (sel) { try { return document.querySelector(sel); } catch (_) { return null; } };
+  var visible = function (id) { var e = $(id); return !!e && !e.classList.contains("hidden") && e.getClientRects().length > 0; };
   var nav = function (v) { try { if (typeof navigateToView === "function") navigateToView(v); } catch (_) {} };
   var home = function (i) { nav("view-home"); try { if (window.VitaHomeTabs) VitaHomeTabs.show(i); } catch (_) {} };
   var shield = function () { home(0); setTimeout(function () { var d = q("#conflictShieldAlertBanner details"); if (d) { d.open = true; window.vitaShieldBannerOpen = true; } }, 250); };
-  var clickPatient = function (part) {
-    var b = Array.prototype.find.call(document.querySelectorAll("#vdpPatientList .vdp-patient"), function (x) { return x.textContent.indexOf(part) >= 0; });
-    if (b) b.click();
+  var clinical = function (tabText) {
+    nav("view-clinical-results");
+    setTimeout(function () {
+      var t = Array.prototype.find.call(document.querySelectorAll("#vitaSimpleHost .vs-tabs button, #vitaSimpleHost [role=tab]"), function (b) { return b.textContent.trim().indexOf(tabText) === 0; });
+      if (t) t.click();
+    }, 200);
   };
+  var labs = function () { nav("view-labs"); };
+  var openLater = function (sel, startsWith) { setTimeout(function () { document.querySelectorAll(sel).forEach(function (d) { var sm = d.querySelector("summary"); if (!startsWith || (sm && sm.textContent.trim().indexOf(startsWith) === 0)) d.open = true; }); }, 450); };
+  var doctors = function () { try { if (window.VitaDoctors) VitaDoctors.open(); } catch (_) {} };
+  var doctorView = function (firstPatient) {
+    nav("view-doctor");
+    if (firstPatient) setTimeout(function () { var b = q("#vdpPatientList .vdp-patient"); if (b && !b.classList.contains("is-active")) b.click(); }, 300);
+  };
+  // Önceki adımın açtığı pencereler kapanır (görsel örnek, kılavuz, ekleme sayfaları, e-Nabız penceresi)
+  function cleanup() {
+    try { var c = q(".vita-visual-overlay:not([hidden]) .vita-visual-close"); if (c) c.click(); } catch (_) {}
+    try { if (visible("onboardingModal") && typeof closeOnboardingModal === "function") closeOnboardingModal(); } catch (_) {}
+    try { if (visible("eNabizModal") && typeof closeENabizModal === "function") closeENabizModal(); } catch (_) {}
+    try { if (visible("view-add-supplement") && typeof closeAddSupplementModal === "function") closeAddSupplementModal(); } catch (_) {}
+    try { if (visible("view-add-medication") && typeof closeAddMedicationModal === "function") closeAddMedicationModal(); } catch (_) {}
+  }
 
   var GUIDES = {
-    yonetici: {
-      who: "Yönetici · boş uygulama", min: 2,
+    /* ---------- Uygulama Tanıtımı (yalnız yönetici hesabı; uygulama boşken anlatılır) ---------- */
+    tanitim: {
+      label: "Uygulama Tanıtımı", icon: "fa-microphone", who: "Uygulama Tanıtımı · bölüm bölüm", min: 4, notesLabel: "Notlarım",
       steps: [
-        { title: "VitaTakip nedir?", say: "Takviye, ilaç, tahlil ve belirtiyi tek yerde izleyen ücretsiz web uygulaması.",
+        { title: "Ana sayfa", say: "Günün özeti: takviye ve ilaç çizelgesi, su hedefi, belirti takibi.",
           go: function () { home(0); }, targets: ["#view-home h2", "#mobile-nav-view-home"], sec: 25,
-          notes: ["Sorun: insanlar takviyeyi rastgele kullanıyor; tahlil sonucu, ilaç ve takviye etkileşimi kimsenin önünde birlikte durmuyor.",
-            "Çözüm: telefona yüklenebilen web uygulaması (PWA). Mağaza gerekmez, çevrimdışı çalışır.",
-            "Tanı koymaz; kararı hekime bırakır. Bu cümleyi altta her ekranda görüyorsunuz."] },
-        { title: "Gizlilik önce", say: "Veri önce cihazda kalır; bulut hesabı isteğe bağlıdır.",
-          go: function () { nav("view-settings"); }, targets: ["#view-settings h2"], sec: 20,
-          notes: ["İki kullanım: hesapsız (yalnız bu cihaz) ya da bulut hesabı (cihazlar arası eşitleme, doktorla paylaşım).",
-            "Takma adla kayıt: e-posta zorunlu değil; şifre unutulursa tek kullanımlık kurtarma kodu.",
-            "Sunucu kuralı: herkes yalnız kendi verisini görür; doktor yalnız izin veren hastasını. 75 saldırı denemesiyle test edildi."] },
-        { title: "İlk adımlar: 4 adımlık kılavuz", say: "Yeni kullanıcıyı profil → tahlil → belirti → sonuç sırasıyla yönlendirir.",
-          go: function () { try { if (typeof openOnboardingModal === "function") openOnboardingModal(); } catch (_) {} }, targets: [], sec: 20,
-          notes: ["Kılavuz ilerlemeyi kullanıcının kendi gezintisiyle sayar (4/4).",
-            "Profil bilgisi (yaş, kilo, kronik hastalık, ilaç) su hedefini, eGFR'yi ve uyarıları kişiselleştirir.",
-            "Pencereyi kapatıp sonraki adıma geçin."] },
-        { title: "Takviye eklemek: barkod, katalog, yapay zekâ", say: "Kutuyu okut ya da adını yaz; bulunamazsa kutu fotoğrafından yapay zekâ bulur.",
-          go: function () { try { if (typeof openAddSupplementModal === "function") openAddSupplementModal(); } catch (_) {} }, targets: ["#addSupBarcodeInput"], sec: 25,
-          notes: ["Türkiye takviye kataloğu + TİTCK ruhsatlı ilaç listesi cihazda aranır (ilaç barkodu dışarı gönderilmez).",
-            "Topluluk barkodları: bir kullanıcının öğrettiği barkod yapay zekâ ile kutu fotoğrafından teyit edilince herkeste tanınır.",
-            "Sayfayı kapatıp devam edin."] },
-        { title: "Yönetici paneli", say: "Doktor onayı, geri bildirimler, hata kayıtları ve barkod denetimi tek yerde.",
-          go: function () { try { if (typeof closeAddSupplementModal === "function") closeAddSupplementModal(); } catch (_) {} nav("view-admin"); var t = q('[data-admin-tab="doctors"]'); if (t) t.click(); },
-          targets: ["#vadTab-doctors", '[data-admin-tab="doctors"]'], sec: 20,
-          notes: ["Doktor hesapları kimlik doğrulanınca onaylanır; onaysız doktor hasta verisi göremez, istek gönderemez.",
-            "Geri bildirimler ve uygulamadaki hatalar buraya düşer (e-posta yerine).",
-            "Yönetici hastaların sağlık kaydının İÇERİĞİNİ göremez; yalnız hesap bilgisi."] },
-        { title: "Sıradaki: dolu bir hasta hesabı", say: "Şimdi gerçek kullanım: demo hasta hesabına geçiyoruz.",
-          go: function () { home(0); }, targets: [], sec: 10,
-          notes: ["Çıkış yapın (sağ üst ad → Çıkış) ve demo_ayse ile giriş yapın (şifre sunum notlarınızda).",
-            "Girişten sonra alttaki 'Sunum' düğmesine dokunun: o hesabın rehberi açılır."] }
+          notes: ["VitaTakip; takviye, ilaç, tahlil ve belirtileri tek yerde toplayan, telefona yüklenebilen ücretsiz web uygulaması (PWA).",
+            "Üstte selamlama, yaş evresi ve VKİ; altında günlük su hedefi (kiloya göre 35 ml/kg + takviye payı).",
+            "Altta her ekranda: 'Tanı koymaz; karar hekiminizindir.'"] },
+        { title: "Profil", say: "Yaş, boy, kilo, kronik hastalık ve ilaçlar: bütün hesaplar buna göre kişiselleşir.",
+          go: function () { home(0); }, targets: ["#headerProfileButton"], sec: 20,
+          notes: ["Sağ üstteki ad → profil. Yaş evresi besin hedeflerini, kilo su hedefini, kreatinin + yaş + cinsiyet eGFR'yi belirler.",
+            "Kronik hastalık/ilaç (kan sulandırıcı, metformin, levotiroksin…) seçilince ilaç–takviye uyarıları açılır."] },
+        { title: "Takviye eklemek", say: "Kutunun barkodunu okut, adını yaz ya da kutu fotoğrafından yapay zekâ bulsun.",
+          go: function () { try { if (typeof openAddSupplementModal === "function") openAddSupplementModal(); } catch (_) {} }, targets: ["#addSupBarcodeInput"], sec: 30,
+          notes: ["Barkod: kamera ya da galeriden; Türkiye takviye kataloğu cihazda aranır. Bulunamazsa açık ürün kataloğu, o da yoksa kutu fotoğrafı (yapay zekâ).",
+            "Doz, saat (sabah/öğle/akşam), aç-tok ve kutudaki adet girilir: kutu bitmeden 5 gün önce uyarı gelir.",
+            "Topluluk barkodları: bir kullanıcının öğrettiği barkod, yapay zekâ kutu fotoğrafıyla teyit edince herkeste tanınır."] },
+        { title: "İlaç eklemek", say: "Reçeteli ilaç TİTCK listesinden barkodla bulunur; saat ve aç/tok bilgisi girilir.",
+          go: function () { try { if (typeof openAddMedicationModal === "function") openAddMedicationModal(); } catch (_) {} }, targets: ["#addMedFindSection", "#addMedSearchInput"], sec: 25,
+          notes: ["Ruhsatlı ilaç listesi (TİTCK) cihazda; ilaç barkodu sağlık verisi olduğu için dışarı gönderilmez.",
+            "Etken madde ve ilaç sınıfı (ATC) otomatik gelir → takviyelerle çakışma kontrolü buradan beslenir.",
+            "Günde 1–3 kez, belirli günler ya da gerektiğinde; eklenen ilaç sonradan kalem düğmesiyle düzenlenir."] },
+        { title: "Emniyet Kalkanı", say: "İlaç ile takviye çakışırsa ana sayfada kırmızı uyarı çıkar; nedeni ve çözümü yazar.",
+          go: function () { home(0); }, targets: ["#guideDailyProtocolTarget", "#view-home h2"], sec: 20,
+          notes: ["Uygulama boşken görünmez; ilk çakışan ilaç/takviye eklenince belirir (demo hastalarda göstereceğiz).",
+            "Örnek: levotiroksin + kalsiyum (4 saat ara), kan sulandırıcı + Omega-3 (kanama), demir + kalsiyum (emilim).",
+            "'Akşam dilimine taşı' gibi tek dokunuşla çözüm; kaynakları (NIH ODS vb.) açılabilir."] },
+        { title: "Tahliller: e-Nabız PDF", say: "e-Nabız'dan indirilen tahlil PDF'i yüklenir; değerler otomatik okunur.",
+          go: labs, targets: ["#labAddChoices"], sec: 30,
+          notes: ["e-Nabız → Tahlillerim → ilgili tarih → PDF indir; uygulamada 'e-Nabız PDF yükle'.",
+            "PDF tamamen cihazda okunur, sunucuya gönderilmez. Laboratuvarın kendi referans aralıkları da alınır.",
+            "Hangi değerler okunduysa kaydetmeden önce gösterilir; yanlış okunan düzeltilebilir."] },
+        { title: "Tahliller: elle giriş", say: "PDF yüklenemezse değerler tarihleriyle elle yazılır.",
+          go: function () { labs(); setTimeout(function () { var m = $("labManualEntry"); if (m) { m.open = true; m.classList.add("lab-manual-on"); } }, 250); }, targets: ["#labManualEntry"], sec: 20,
+          notes: ["D vitamini, B12, ferritin, hemoglobin, kreatinin, TSH… ve daha fazlası; tahlil tarihi seçilir.",
+            "Her kayıt 'Geçmiş'e eklenir; 'Grafik' sekmesi değerin zaman içindeki gidişatını çizer.",
+            "Referans dışı değer kaydedilince 8–12 hafta sonrası için kontrol ölçümü hatırlatıcısı önerilir."] },
+        { title: "NeyimVar? — belirtiler", say: "Şikâyetler kısa adımlarla seçilir; tahlillerle birlikte değerlendirilir.",
+          go: function () { nav("view-neyim"); }, targets: ["#guideNeyimTarget"], sec: 25,
+          notes: ["Belirtiler gruplu: yorgunluk, saç-tırnak, sinir sistemi, ağız-dil, kas-kemik…",
+            "Tanı koymaz; 'bu belirtilerle şu testlere bakılır' der ve acil durum belirtilerinde (ani tek taraflı uyuşma gibi) 112'yi hatırlatır."] },
+        { title: "Görsel örnekler", say: "Emin olunamayan belirtide (?) düğmesi örnek fotoğraf ve açıklama açar.",
+          go: function () { nav("view-neyim"); setTimeout(function () { try { if (window.showVitaVisualReference) showVitaVisualReference("tongue"); } catch (_) {} }, 300); },
+          targets: ["#vitaVisualReferenceImage"], sec: 20,
+          notes: ["Örnek: dilde yanma ve kızarıklık (glossit) → B12, folat, demir eksikliğiyle ilişkili olabilir.",
+            "Ağız kenarı çatlakları, tırnak değişiklikleri gibi görsellerle kullanıcı belirtiyi doğru seçer."] },
+        { title: "Klinik Analiz", say: "Tahlil + belirti + kullanılan takviye birlikte yorumlanır: Özet, Testler, Destek.",
+          go: function () { clinical("Özet"); }, targets: ["#vsHero", "#vitaSimpleHost .vs-tabs", "#view-clinical-results h2", "#mobile-nav-view-clinical-results"], sec: 30,
+          notes: ["Özet: dikkat isteyen değerler ve tahliller arası ilişkiler (örn. düşük hemoglobin + düşük ferritin).",
+            "Testler: neden hangi ek testin konuşulabileceği (gerekçesiyle) + kan verme öncesi hazırlık.",
+            "Destek: besin kaynakları; takviye formu ve dozu otomatik verilmez, hekimle belirlenir.",
+            "'Doktora sorulacaklar': görüşmeye hazır soru listesi. (Boşken dolu değil; demo hastada göstereceğiz.)"] },
+        { title: "Rapor ve Doktorum", say: "Tek sayfa doktor raporu; doktora kodla izin verilir, doktor not yazar.",
+          go: function () { nav("view-report"); try { if (window.VitaDoctors) VitaDoctors.setReportTab("report"); } catch (_) {} }, targets: ["#reportTabs", "#reportTab-report"], sec: 25,
+          notes: ["Rapor: yazdır / PDF, paylaşım kartı ve HL7 FHIR dosyası (hastane sistemlerinin okuyabildiği biçim).",
+            "Doktorum: hasta onaylı doktorun kodunu girer → doktor kayıtları salt okur, not yazar; izin istenince geri alınır.",
+            "'Doktoruma notlarım': hastanın doktora yazdıkları; doktora bildirim gider."] },
+        { title: "Ayarlar ve gizlilik", say: "Bulut hesabı, yedek, bildirimler, tema ve yazı boyutu.",
+          go: function () { nav("view-settings"); }, targets: ["#settingsSectionAccount", "#settingsSectionBackup", "#settingsSectionNotifications"], sec: 25,
+          notes: ["Hesapsız kullanım: veri yalnız cihazda. Bulut hesabı: cihazlar arası eşitleme (iki cihazda aynı anda eklenenler birleşir).",
+            "Takma adla kayıt; şifre unutulursa tek kullanımlık kurtarma kodu. Sunucuda herkes yalnız kendi verisini görür.",
+            "Bildirimler açıksa ilaç saati, kutu bitiyor ve kontrol tahlili uygulama kapalıyken de gelir."] },
+        { title: "Yönetici paneli", say: "Doktor onayı, kullanıcılar, geri bildirim, hata kayıtları ve barkod denetimi.",
+          go: function () { nav("view-admin"); var t = q('[data-admin-tab="doctors"]'); if (t) t.click(); }, targets: ['[data-admin-tab="doctors"]', "#vadTab-doctors"], sec: 25,
+          notes: ["Doktor hesabı kimlik doğrulanınca onaylanır; onaysız doktor hasta göremez.",
+            "Geri bildirimler ve uygulamadaki hatalar buraya düşer; yönetici sağlık kayıtlarının İÇERİĞİNİ göremez.",
+            "Sıradaki: dolu bir hasta hesabında gerçek bir vaka (demo_ayse)."] }
       ]
     },
+
+    /* ---------- Vaka Rehberi: Ayşe (demo_ayse) ---------- */
     hasta1: {
-      who: "Demo hasta 1 · Ayşe (takviye kullanıcısı)", min: 3,
+      label: "Vaka: Ayşe", icon: "fa-comment-medical", who: "Vaka Rehberi · Ayşe Yılmaz, 29", min: 3.5, notesLabel: "Notlarım",
       steps: [
-        { title: "Günlük çizelge", say: "Bugün alınacak takviyeler saat sırasıyla; su hedefi kiloya göre.",
-          go: function () { home(0); }, targets: ["#guideDailyProtocolTarget", "#view-home h2"], sec: 30,
-          notes: ["Ayşe 29 yaşında, yorgunluk ve saç dökülmesi şikâyeti var; D vitamini, B12 ve demir kullanıyor.",
-            "Aldım işaretle → kutudaki adet düşer; 5 gün kalınca 'kutu bitiyor' uyarısı ve bildirim gelir.",
-            "Buzdolabı çizelgesi: tek tuşla yazdırılabilir haftalık plan."] },
-        { title: "Etkileşim uyarısı", say: "Demir ile kalsiyum aynı saatte alınırsa emilim düşer; uygulama uyarır.",
-          go: shield, targets: ["#conflictShieldAlertBanner details"], sec: 25,
-          notes: ["Kural tabanlı uyarılar kaynaklıdır (NIH ODS vb.); her uyarının yanında kaynağı açılır.",
-            "Öneri: aralarına en az 2 saat koyun; saati tek dokunuşla değiştirilebilir."] },
-        { title: "Tahliller ve gidişat", say: "e-Nabız PDF'i yüklenir ya da elle yazılır; önceki sonuçla karşılaştırılır.",
-          go: function () { nav("view-labs"); }, targets: ["#labSummaryHero", "#labAddChoices"], sec: 35,
-          notes: ["PDF tamamen cihazda okunur; sunucuya gönderilmez.",
-            "D vitamini 14 → 19: yükseliyor ama hâlâ düşük. Ferritin 9 → 14: sınırda.",
-            "Referans dışı değer kaydedilince 'kontrol ölçümü hatırlatıcısı' önerilir (8–12 hafta)."] },
-        { title: "NeyimVar? — belirtiden teste", say: "Seçilen belirtiler hangi tahlillere bakılması gerektiğini gösterir.",
-          go: function () { nav("view-neyim"); }, targets: ["#guideNeyimTarget"], sec: 30,
-          notes: ["Tanı koymaz; 'şu belirtilerle şu testlere bakılır' der.",
-            "Emin olunamayan belirtide (?) düğmesi örnek görsel açar (dilde yanma gibi)."] },
-        { title: "Klinik Analiz", say: "Dikkat isteyen değerler ve doktora sorulacak hazır sorular.",
-          go: function () { nav("view-clinical-results"); }, targets: ["#vsHero", "#vitaSimpleHost .vs-tabs"], sec: 30,
-          notes: ["Tahlil + belirti + kullanılan takviye birlikte değerlendirilir.",
-            "'Doktora sorulacaklar' listesi panoya kopyalanır ya da rapora eklenir."] },
-        { title: "Doktora tek sayfa rapor", say: "Yazdır, PDF kaydet, paylaşım kartı ya da HL7 FHIR dosyası.",
-          go: function () { nav("view-report"); try { if (window.VitaDoctors) VitaDoctors.setReportTab("report"); } catch (_) {} }, targets: ["#reportTab-report", "#reportTabs"], sec: 25,
-          notes: ["FHIR: hastane sistemlerinin okuyabildiği uluslararası sağlık veri biçimi.",
-            "Sıradaki: kronik ilaç kullanan ikinci hasta (demo_mehmet)."] }
+        { title: "Vaka: Ayşe, 29 yaşında", say: "Yorgunluk, saç dökülmesi, üşüme ve tırnak kırılması; dört takviye kullanıyor.",
+          go: function () { home(0); }, targets: ["#symptomDailyCheck", "#view-home h2"], sec: 25,
+          notes: ["Takviyeler: D3 1000 IU, B12 1000 mcg, Demir 80 mg, Kalsiyum 600 mg — hepsi sabah 09:00'da.",
+            "Belirtiler: sabah yorgunluğu, saç dökülmesi, el-ayak üşümesi, tırnak kırılması.",
+            "Uygulama her gün 'Belirtileriniz hâlâ var mı?' diye sorar; geçen belirti kayıttan düşer."] },
+        { title: "Neden kırmızı uyarı?", say: "Demir ile kalsiyum aynı sabah dilimindeler: kalsiyum demirin emilimini azaltır.",
+          go: shield, targets: ["#conflictShieldAlertBanner details"], sec: 30,
+          notes: ["Gerekçe: kalsiyum, demirin bağırsaktaki taşıyıcısını (DMT1) ortak kullanır; aynı öğünde demir emilimi düşer.",
+            "Çözüm önerisi: ikisini en az 3–4 saat ayırmak — 'Akşam dilimine taşı' tek dokunuşla yapar.",
+            "Ferritini zaten düşük bir hastada bu, demir takviyesinin boşa gitmesi demek."] },
+        { title: "Tahlil gidişatı", say: "Ağustos'ta 5 değer referans dışıydı, Kasım'da 3: iyileşiyor ama bitmedi.",
+          go: labs, targets: ["#labSummaryHero", "#labAddChoices"], sec: 25,
+          notes: ["D vitamini 14 → 19 ng/mL, ferritin 9 → 14 ng/mL, hemoglobin 11,4 → 11,9 g/dL: hepsi yükseliyor, hâlâ düşük.",
+            "B12 180 → 240 pg/mL: referansa girdi ama alt sınıra yakın (sınırda).",
+            "'Grafik' sekmesi gidişatı çizer; önceki değer her satırda yanında görünür."] },
+        { title: "Neden bu değerler 'dikkat'?", say: "Düşük hemoglobin + düşük ferritin birlikte: erken demir eksikliği düşündürür.",
+          go: function () { clinical("Özet"); }, targets: ["#vsHero", "#vitaSimpleHost .vs-tabs"], sec: 30,
+          notes: ["Dikkat isteyen 4 değer: D vitamini 19 (düşük), ferritin 14 (düşük), hemoglobin 11,9 (düşük), B12 240 (sınırda).",
+            "Tahliller arası ilişki: hemoglobin düşük, MCV normal, ferritin düşük → 'erken ya da karma demir eksikliği olabilir'.",
+            "B12 sınırda + folat normal: folat B12 eksikliğinin kansızlık bulgusunu maskeleyebilir → folat takviyesinden önce B12 hekimle değerlendirilir.",
+            "D düşük ama kalsiyum normal: kalsiyum kanda sıkı düzenlenir; normal olması D düşüklüğünü önemsiz yapmaz."] },
+        { title: "Neden bu testler öneriliyor?", say: "Her ek test bir soruya yanıt arar; gerekçesi testin yanında yazar.",
+          go: function () { clinical("Testler"); openLater("#vsTests details", "Belirtilerinize"); }, targets: ["#vsTests"], sec: 40,
+          notes: ["Ferritin düşük + saç dökülmesi → serum demiri ve TIBC (demir eksikliğini doğrulamak için).",
+            "Ferritin düşük → CRP: iltihap ferritini yükseltip eksikliği gizleyebilir; CRP bunu ayırır.",
+            "Hemoglobin düşük → retikülosit (kemik iliği yanıtı). D vitamini düşük → PTH ve ALP (kemik metabolizması).",
+            "B12 sınırda → metilmalonik asit ve homosistein (doku düzeyinde B12 eksikliğini gösterir).",
+            "Belirtilerden: yorgunluk + saç dökülmesi + üşüme → TSH ve serbest T4 (tiroit); tırnak kırılması → çinko."] },
+        { title: "Neden 8–12 hafta sonra kontrol?", say: "Takviyenin etkisi haftalar içinde görülür; uygulama tarih önerir ve hatırlatır.",
+          go: function () { clinical("Testler"); openLater("#vsRecheck"); }, targets: ["#vsRecheck", "#vitaRecheckCard"], sec: 20,
+          notes: ["D vitamini, B12, ferritin ve hemoglobin için kontrol genellikle 8–12 hafta sonra; zamanı hekim belirler.",
+            "'Hatırlatıcı kur': hesapta saklanır, günü gelince bildirim gelir; takvime eklenebilir (sonuç değerleri yazılmaz)."] },
+        { title: "Destek ve doktora sorulacaklar", say: "Besinle destek seçenekleri; doz otomatik verilmez, hekimle konuşulacak sorular hazır.",
+          go: function () { clinical("Destek"); }, targets: ["#vitaSimpleHost .vs-tabs", "#vsHero"], sec: 25,
+          notes: ["Demir: kırmızı et, baklagil; bitkisel demir C vitaminiyle daha iyi emilir, çay-kahve yemekten 1–2 saat sonra.",
+            "D vitamini: asıl kaynak güneş; besin tek başına düzeltmeyebilir.",
+            "'Doktora sorulacaklar' (9 soru) panoya kopyalanır ya da rapora eklenir."] },
+        { title: "Doktor ne dedi?", say: "Dr. Zeynep'in notu uygulamanın uyarısıyla örtüşüyor: demiri ayır, 8 hafta sonra kontrol.",
+          go: doctors, targets: ["#doctorNotesList", "#doctorNotesMirrorBox"], sec: 25,
+          notes: ["Ayşe'nin sorusu: 'Demiri kalsiyumla aynı anda içmem sorun olur mu?' ('Doktoruma notlarım').",
+            "Doktorun notu: demiri kalsiyumdan en az 2 saat ayrı, C vitaminli içecekle; 8 hafta sonra ferritin ve hemogram.",
+            "Mesaj: uygulama hekimin yerini almaz; hastayı muayeneye hazırlıklı ve doğru soruyla gönderir."] }
       ]
     },
+
+    /* ---------- Vaka Rehberi: Mehmet (demo_mehmet) ---------- */
     hasta2: {
-      who: "Demo hasta 2 · Mehmet (kronik ilaç)", min: 2.5,
+      label: "Vaka: Mehmet", icon: "fa-comment-medical", who: "Vaka Rehberi · Mehmet Kaya, 64", min: 3.5, notesLabel: "Notlarım",
       steps: [
-        { title: "İlaçlarım", say: "Reçeteli ilaçlar saatleriyle; aç/tok bilgisi ve aldım işareti.",
-          go: function () { home(1); }, targets: ["#todayMedsCard", "#todayMedsList"], sec: 30,
-          notes: ["Mehmet 64 yaşında: tiroit (levotiroksin), kan sulandırıcı (varfarin) ve diyabet (metformin).",
-            "İlaç TİTCK listesinden barkodla eklenir; etken madde ve ilaç sınıfı (ATC) otomatik gelir.",
-            "Kalem düğmesi: doz ve saat sonradan düzenlenir."] },
-        { title: "İlaç–takviye çakışmaları", say: "Kan sulandırıcı + Omega-3: kanama riski. Levotiroksin + kalsiyum: 4 saat ara.",
-          go: shield, targets: ["#conflictShieldAlertBanner details"], sec: 35,
-          notes: ["Bu, uygulamanın en önemli güvenlik özelliği: hasta takviyeyi kendi başına eklediğinde ilacıyla çakışmayı hemen görür.",
-            "Metformin uzun süre B12'yi düşürür → tahlilde B12 düşük çıktı; analiz bunu ilişkilendirir."] },
-        { title: "Hatırlatma ve bildirim", say: "Uygulama kapalıyken de doz saatinde telefona bildirim gelir.",
-          go: function () { home(1); }, targets: ["#todayMedsCard"], sec: 20,
-          notes: ["Web Push: sunucudaki zamanlayıcı her dakika saati gelen dozları bulur, şifreli bildirim yollar.",
-            "Kutu bitiyor, kontrol tahlili ve doktor notu da bildirim olarak gelir."] },
-        { title: "Doktorum", say: "Doktora izin kodla verilir; doktorun notu ve hastanın yanıtı burada.",
-          go: function () { try { if (window.VitaDoctors) VitaDoctors.open(); } catch (_) {} }, targets: ["#doctorList", "#doctorNotesList", "#doctorNotesMirrorBox"], sec: 35,
-          notes: ["İzin istendiğinde geri alınır; geri alınınca doktor hiçbir veriyi göremez.",
-            "'Doktoruma notlarım': hasta yazar, doktora bildirim gider ('yeni not' rozeti).",
-            "Sıradaki: doktorun gözünden (demo_drzeynep)."] }
+        { title: "Vaka: Mehmet, 64 yaşında", say: "Tiroit, kan sulandırıcı ve diyabet ilacı kullanıyor; üç takviye de almış.",
+          go: function () { home(1); }, targets: ["#todayMedsCard", "#todayMedsList"], sec: 25,
+          notes: ["İlaçlar: Levotiron 100 mcg (07:00, aç), Coumadin 5 mg (20:00), Glifor 1000 mg (08:30 ve 20:00, tok).",
+            "Takviyeler: Omega-3 (09:00), Kalsiyum + D3 (08:00), Magnezyum (21:00).",
+            "Belirtiler: el-ayak uyuşması, unutkanlık, denge güçlüğü."] },
+        { title: "Neden kritik uyarı: tiroit ilacı", say: "Kalsiyum, levotiroksinle aynı sabah diliminde: ilacın emilimini düşürür.",
+          go: shield, targets: ["#conflictShieldAlertBanner details"], sec: 30,
+          notes: ["Gerekçe: kalsiyum, magnezyum, demir gibi metal iyonları levotiroksini bağırsakta bağlar → emilim azalır, tiroit kontrolü bozulabilir.",
+            "Çözüm önerisi: takviyeleri ilaçtan en az 4 saat sonra — 'Öğle dilimine taşı'. Magnezyum akşamda: uygun.",
+            "Toplam 7 uyarı, 1'i kritik."] },
+        { title: "Neden kanama uyarısı?", say: "Coumadin + Omega-3: kanama süresi uzayabilir; K vitamini takviyesi ise INR'yi bozar.",
+          go: shield, targets: ["#conflictShieldAlertBanner details"], sec: 25,
+          notes: ["Gerekçe: yüksek doz EPA/DHA trombosit kümelenmesini azaltır; kan sulandırıcıyla birlikte kanama riski artar.",
+            "Öneri: Omega-3 dozunu hekime danışmadan artırmamak, morarma/kanamayı izlemek.",
+            "Varfarinde K vitamini (K2), yüksek doz E vitamini, Q10, sarımsak/ginkgo da etkileşir — uygulama bunları da yakalar."] },
+        { title: "Neden B12 düştü?", say: "Uzun süreli metformin B12 emilimini azaltır: B12 245'ten 190'a düşmüş.",
+          go: labs, targets: ["#labSummaryHero"], sec: 25,
+          notes: ["Uygulama 'Metformin kullanıyorsunuz ama günlük planınızda B12 yok' uyarısını tahlilden ÖNCE de verir.",
+            "Tahlil bunu doğruladı: B12 4 ayda 245 → 190 pg/mL (düşük). D vitamini 18 → 24: yükseliyor, hâlâ düşük.",
+            "50 yaş sonrası mide asidi azalır; B12 emilimi zaten düşebilir."] },
+        { title: "Neden acil uyarısı çıktı?", say: "Uyuşma ve denge güçlüğü: ani başlarsa inme olabilir, 112. Yavaş seyirse B12 ilişkisi.",
+          go: function () { clinical("Özet"); openLater("#vsSafety .vs-safety-urgent details"); }, targets: ["#vsSafety .vs-safety-urgent", "#vsSafety .vs-safety-box"], sec: 30,
+          notes: ["Ani ya da tek taraflı uyuşma, konuşma/görme bozukluğu → 112 (inme). Yavaş seyreden uyuşma → hekim muayenesi.",
+            "Denge güçlüğü + düşük B12: ağır B12 eksikliği omuriliği etkileyebilir (subakut kombine dejenerasyon) → takviyeyle izlenmez, nöroloji muayenesi gerekir.",
+            "Kan sulandırıcı kullanıldığı için 'antikoagülan güvenlik filtresi': sistem D3/K2 formu veya doz seçmez."] },
+        { title: "Neden bu testler öneriliyor?", say: "B12 düşüklüğünü doğrulamak, uyuşmanın diğer nedenlerini ayırmak için.",
+          go: function () { clinical("Testler"); openLater("#vsTests details", "Belirtilerinize"); }, targets: ["#vsTests"], sec: 35,
+          notes: ["B12 düşük → metilmalonik asit (MMA) ve homosistein: eksikliğin doku düzeyinde olup olmadığını gösterir.",
+            "Uyuşma → açlık kan şekeri / HbA1c: diyabetik sinir hasarıyla (nöropati) B12 eksikliğini ayırmak için.",
+            "Unutkanlık → TSH ve serbest T4: levotiroksin dozu yeterli mi? Ayrıca ferritin.",
+            "D vitamini düşük → PTH ve ALP. Kontrol ölçümü 8–12 hafta sonra."] },
+        { title: "Doktorla yazışma", say: "Mehmet sorusunu yazdı, doktor uygulamanın uyarılarıyla aynı noktaya dikkat çekti.",
+          go: doctors, targets: ["#doctorNotesList", "#doctorNotesMirrorBox"], sec: 30,
+          notes: ["Mehmet: 'Akşamları ayaklarımda uyuşma oluyor. Balık yağını Coumadin ile kullanmamda sakınca var mı?'",
+            "Dr. Zeynep: B12 düşmüş, metformin emilimi azaltabilir; Omega-3 + Coumadin kanama eğilimini artırabilir, önce INR.",
+            "Mehmet'in yanıtı: perşembe INR'ye gidecek, balık yağını bırakmış. Her mesajda karşı tarafa bildirim gider."] }
       ]
     },
+
+    /* ---------- Doktor Rehberi (HER doktor hesabı) ---------- */
     doktor: {
-      who: "Demo doktor · Dr. Zeynep", min: 2.5,
+      label: "Doktor Rehberi", icon: "fa-user-doctor", who: "Doktor Rehberi · paneli kullanmak", min: 3, notesLabel: "Ayrıntı",
       steps: [
-        { title: "Doktor paneli", say: "Onaylı doktor rozeti ve doktor kodu: hasta bu kodla izin verir.",
-          go: function () { nav("view-doctor"); }, targets: ["#vdpVerifiedBadge", "#vdpDoctorCode"], sec: 25,
-          notes: ["Doktor hesabı yönetici onayından sonra çalışır; onaysız doktor hasta göremez.",
-            "Doktor da takma adla hastaya erişim isteği gönderebilir; hasta kabul ederse bağlanır."] },
-        { title: "Hasta listesi", say: "İzin veren hastalar; yeni not ve yanıtlar rozetle görünür.",
-          go: function () { nav("view-doctor"); }, targets: ["#vdpPatientList"], sec: 20,
-          notes: ["Liste yalnız izin veren hastalardan oluşur (sunucu kuralı; arayüz gizlemesi değil).",
-            "İki hasta: Ayşe (takviye) ve Mehmet (kronik ilaç)."] },
-        { title: "Hastanın verisi", say: "Profil, takviye, ilaç ve önceki değerle karşılaştırmalı tahlil tablosu.",
-          go: function () { nav("view-doctor"); clickPatient("Mehmet"); }, targets: ["#vdpDetail", "#vdpDetailPanel"], sec: 35,
-          notes: ["Doktor hastanın verisini yalnız okur; değiştiremez.",
-            "B12 düşüklüğü + metformin: muayenede sorulacak konu hazır."] },
-        { title: "Not yazma ve yazışma", say: "Doktor not yazar, hasta yanıtlar; ikisine de bildirim gider.",
-          go: function () { nav("view-doctor"); clickPatient("Mehmet"); }, targets: ["#vdpNoteForm", "#vdpNoteList"], sec: 30,
-          notes: ["Canlı deneme: kısa bir not yazıp kaydedin; Mehmet'in telefonuna bildirim düşer.",
-            "Kapanış: VitaTakip hastayı bilinçlendirir, doktora düzenli veri getirir; tanı ve tedavi hekimdedir. Teşekkürler!"] }
+        { title: "Doktor paneli", say: "Hastalarınızın paylaştığı takviye, ilaç, tahlil ve belirtileri buradan okursunuz.",
+          go: function () { doctorView(false); }, targets: ["#vdpTitle", "#vdpDoctorName"], sec: 20,
+          notes: ["Hasta kayıtları salt okunur; değiştiremezsiniz. Tanı ve tedavi kararı sizdedir.",
+            "Hastalar yalnız izin verdikleri kayıtları paylaşır; izin geri alınınca erişim hemen biter."] },
+        { title: "Hesap onayı", say: "Doktor hesabı kimlik doğrulandıktan sonra onaylanır; onaysız hesap hasta göremez.",
+          go: function () { doctorView(false); }, targets: ["#vdpVerifiedBadge", "#vdpPendingNote"], sec: 20,
+          notes: ["Onay beklerken bu ekranda 'Hesabınız onay bekliyor' yazar; onay yöneticiden gelir.",
+            "Onaylanınca 'Onaylı' rozeti görünür ve hastalar sizi onaylı doktor listesinde bulur."] },
+        { title: "Doktor kodunuz", say: "Kodu hastanıza verin: hasta Rapor > Doktorum'da girince size izin vermiş olur.",
+          go: function () { doctorView(false); }, targets: ["#vdpDoctorCode", "#vdpCopyCode"], sec: 20,
+          notes: ["Kopyala düğmesiyle kodu mesajla gönderebilirsiniz.",
+            "Hasta sizi adınızla 'Onaylı doktorlar' listesinden de bulup izin verebilir."] },
+        { title: "Hastayı davet etmek", say: "Hastanın takma adını ya da e-postasını yazın; hasta kabul edince listeye eklenir.",
+          go: function () { doctorView(false); }, targets: ["#vdpInviteBox", "#vdpInviteInput"], sec: 20,
+          notes: ["Hasta kabul edene kadar hiçbir kaydını göremezsiniz; reddederse istek düşer.",
+            "Gönderdiğiniz istekler 'Gönderilen istekler' altında bekler; isterseniz geri çekersiniz."] },
+        { title: "Hasta listesi", say: "İzin veren hastalarınız; yeni not ve yanıtlar rozetle görünür.",
+          go: function () { doctorView(false); }, targets: ["#vdpPatientList", "#vdpRefreshBtn"], sec: 20,
+          notes: ["Liste sunucu kuralıyla oluşur: başka hiçbir hastanın kaydı size gelmez.",
+            "Hasta 'Doktoruma notlarım'ı güncelleyince 'yeni not' rozeti ve bildirim gelir."] },
+        { title: "Hastanın kayıtları", say: "Profil, takviye, ilaç, belirtiler ve önceki değerle karşılaştırmalı tahlil tablosu.",
+          go: function () { doctorView(true); }, targets: ["#vdpDetail", "#vdpDetailPanel"], sec: 30,
+          notes: ["Tahlilde parantez içi 'önceki' değer gidişatı gösterir; referans laboratuvarın raporundan, yoksa genel aralık.",
+            "'Hastanın doktora notları': hastanın size yazdığı şikâyet ve sorular.",
+            "Takviye ve ilaç listesi saatleriyle: çakışmaları muayenede konuşabilirsiniz."] },
+        { title: "Not yazmak ve yazışma", say: "Hastaya not yazın; hasta yanıtlar, ikinize de bildirim gider.",
+          go: function () { doctorView(true); }, targets: ["#vdpNoteForm", "#vdpNoteList"], sec: 25,
+          notes: ["Örnek: kontrol tarihi, tahlil isteği, doz konuşması. Hasta notu Rapor > Doktorum'da görür.",
+            "Notunuzu düzenleyebilir ya da silebilirsiniz; hastanın yanıtları notun altında görünür."] },
+        { title: "Bildirimler ve gizlilik", say: "Bildirimleri açın: yeni not, yanıt ve izin değişikliklerinden haberdar olun.",
+          go: function () { nav("view-settings"); }, targets: ["#settingsSectionNotifications"], sec: 20,
+          notes: ["Ayarlar > Bildirimler: uygulama kapalıyken de telefona gelir.",
+            "Veri yetkisi sunucudadır; yönetici bile hastaların sağlık kaydı içeriğini göremez."] }
       ]
     }
   };
@@ -148,25 +262,27 @@
     var host = $("vitaSunumCard");
     if (!key) { if (host) host.remove(); var nb = $("drawer-nav-sunum"); if (nb) nb.classList.add("hidden"); clearHl(); return; }
     var nb2 = $("drawer-nav-sunum"); if (nb2) nb2.classList.remove("hidden");
-    if (!host) { host = el("div", "vsr"); host.id = "vitaSunumCard"; host.setAttribute("role", "region"); host.setAttribute("aria-label", "Sunum rehberi"); document.body.appendChild(host); }
+    var nl = $("drawer-nav-sunum-label"); if (nl) nl.textContent = GUIDES[key].label;
+    if (!host) { host = el("div", "vsr"); host.id = "vitaSunumCard"; host.setAttribute("role", "region"); host.setAttribute("aria-label", "Rehber"); document.body.appendChild(host); }
     host.textContent = "";
     var g = GUIDES[key], st = g.steps[idx];
     host.classList.toggle("is-min", !open);
     if (!open) {
       var pill = el("button", "vsr-pill"); pill.type = "button";
-      pill.appendChild(el("i", "fa-solid fa-microphone")); pill.appendChild(el("span", null, " Sunum " + (idx + 1) + "/" + g.steps.length));
+      pill.appendChild(el("i", "fa-solid " + g.icon)); pill.appendChild(el("span", null, " " + g.label + " " + (idx + 1) + "/" + g.steps.length));
+      pill.setAttribute("aria-label", g.label + " rehberini aç");
       pill.addEventListener("click", function () { open = true; render(); });
       host.appendChild(pill); return;
     }
     var head = el("div", "vsr-head");
     head.appendChild(el("span", "vsr-who", g.who + " · ~" + String(g.min).replace(".", ",") + " dk"));
-    var mn = el("button", "vsr-x", "–"); mn.type = "button"; mn.title = "Küçült"; mn.setAttribute("aria-label", "Sunum kartını küçült");
+    var mn = el("button", "vsr-x", "–"); mn.type = "button"; mn.title = "Küçült"; mn.setAttribute("aria-label", "Rehber kartını küçült");
     mn.addEventListener("click", function () { open = false; clearHl(); render(); });
     head.appendChild(mn); host.appendChild(head);
     var dots = el("div", "vsr-dots"); g.steps.forEach(function (_, i) { var d = el("span", i === idx ? "is-on" : i < idx ? "is-done" : ""); dots.appendChild(d); }); host.appendChild(dots);
     host.appendChild(el("strong", "vsr-title", (idx + 1) + ". " + st.title));
     host.appendChild(el("p", "vsr-say", st.say));
-    var nt = el("button", "vsr-notes-btn", (notesOpen ? "▾ " : "▸ ") + "Notlarım (~" + st.sec + " sn)"); nt.type = "button";
+    var nt = el("button", "vsr-notes-btn", (notesOpen ? "▾ " : "▸ ") + g.notesLabel + " (~" + st.sec + " sn)"); nt.type = "button";
     nt.setAttribute("aria-expanded", String(notesOpen));
     nt.addEventListener("click", function () { notesOpen = !notesOpen; render(); });
     host.appendChild(nt);
@@ -180,7 +296,7 @@
     next.addEventListener("click", function () { if (idx === g.steps.length - 1) { open = false; clearHl(); idx = 0; save(); render(); } else go(idx + 1); });
     row.appendChild(prev); row.appendChild(show); row.appendChild(next); host.appendChild(row);
   }
-  function run() { var st = GUIDES[key].steps[idx]; try { st.go(); } catch (_) {} setTimeout(function () { highlight(st); }, 450); setTimeout(function () { highlight(st); }, 1400); }
+  function run() { var st = GUIDES[key].steps[idx]; cleanup(); try { st.go(); } catch (_) {} setTimeout(function () { highlight(st); }, 450); setTimeout(function () { highlight(st); }, 1400); }
   function go(i) { var n = GUIDES[key].steps.length; idx = Math.max(0, Math.min(n - 1, i)); save(); render(); run(); }
 
   async function detect() {
@@ -189,12 +305,22 @@
     var k = null;
     if (cloud) {
       var p = VitaCloud.cachedProfile ? VitaCloud.cachedProfile(uid) : null;
-      if (p && p.is_admin) k = "yonetici";
-      else {
-        try { var s = await VitaCloud.getSession(); var md = s && s.user && s.user.id === uid ? s.user.user_metadata || {} : {}; if (GUIDES[md.demo_rehber] && md.demo_rehber !== "yonetici") k = md.demo_rehber; } catch (_) {}
+      if (p && p.is_admin) k = "tanitim";                          // Uygulama Tanıtımı: yalnız yönetici
+      else if (p && p.account_type === "doctor") k = "doktor";     // Doktor Rehberi: her doktor hesabı
+      else {                                                       // Vaka Rehberi: yalnız demo hastalar
+        try { var s = await VitaCloud.getSession(); var md = s && s.user && s.user.id === uid ? s.user.user_metadata || {} : {}; if (md.demo_rehber === "hasta1" || md.demo_rehber === "hasta2") k = md.demo_rehber; } catch (_) {}
       }
     }
-    if (k !== key || uid !== lastUid) { key = k; lastUid = uid; open = false; notesOpen = false; clearHl(); if (key) restore(); render(); }
+    if (k !== key || uid !== lastUid) {
+      key = k; lastUid = uid; open = false; notesOpen = false; clearHl();
+      if (key) {
+        restore();
+        // Bu cihazda bu hesapta ilk kez: kart açık gelir (yerini aramak gerekmesin); sonra küçük düğme olarak kalır
+        var seenKey = "vitatakip_sunum_goruldu_" + key + "_" + (uid || "");
+        try { if (!localStorage.getItem(seenKey) && localStorage.getItem("vitatakip_rehber_otomatik") !== "kapali") { open = true; localStorage.setItem(seenKey, "1"); } } catch (_) {}
+      }
+      render();
+    }
   }
 
   window.VitaSunum = {
