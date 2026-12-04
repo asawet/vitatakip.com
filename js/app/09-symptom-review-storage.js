@@ -905,12 +905,16 @@ function checkPendingSymptomReviews() {
       }
       restoreProfileDraft();
 
-      if (modal) { modal.classList.remove("hidden"); modal.style.display = "flex"; }
+      if (modal) {
+        modal.classList.remove("hidden"); modal.style.display = "flex";
+        // İlk girişte (canClose=false) profil zorunludur: Escape kapatmaz; odak yine pencereye taşınır (js/diyalog-erisim.js).
+        if (window.VitaDialog) VitaDialog.opened(modal, { focus: "#modalInputName", onEscape: canClose ? closeProfileModal : null });
+      }
     }
 
     function closeProfileModal() {
       const modal = document.getElementById("profileModal");
-      if (modal) { modal.classList.add("hidden"); modal.style.display = "none"; }
+      if (modal) { modal.classList.add("hidden"); modal.style.display = "none"; if (window.VitaDialog) VitaDialog.closed(modal); }
       startVitaSpotlightIfFirstVisit();
     }
 

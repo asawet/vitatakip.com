@@ -91,7 +91,7 @@
       if(backButton)backButton.disabled=index===0;
       if(nextButton)nextButton.hidden=index===categories.length-1;
       if(stepHint)stepHint.textContent=index===categories.length-1
-        ?'Son adım. Aşağıdaki “Sonuçları Gör” düğmesiyle analizi açabilirsiniz.'
+        ?'Son adım. Analizi açmak için “Sonuçları Gör” düğmesine basın.'
         :'Bu adımı boş bırakıp devam edebilirsiniz.';
       // Sonuçları Gör düğmesi yalnızca son adımda görünür
       if(analysisRow){const isLast=index===categories.length-1;analysisRow.classList.toggle('hidden',!isLast);analysisRow.style.display=isLast?'':'none';}

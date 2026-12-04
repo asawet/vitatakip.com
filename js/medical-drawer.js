@@ -16,6 +16,8 @@
     "body main{padding-bottom:calc(50px + env(safe-area-inset-bottom)) !important}",
     "@media (max-width:767px){body main{padding-bottom:calc(6.25rem + 50px + env(safe-area-inset-bottom)) !important}",
     "body #vita-ai-widget{bottom:calc(4.65rem + env(safe-area-inset-bottom) + var(--vms-h,36px)) !important}}",
+    // QA 2026-12-04: masaüstünde düğme (bottom 24px) "Tanı koymaz" şeridine ~10px biniyordu: şeridin 12px üstünde durur
+    "@media (min-width:768px){body #vita-ai-widget{bottom:calc(12px + env(safe-area-inset-bottom) + var(--vms-h,36px)) !important}html.vms-off body #vita-ai-widget{bottom:24px !important}}",
     "@media print{.vms-strip,.vmd-root{display:none !important}}",
     ".vms-strip.vms-hidden{display:none !important}",
     "#vita-ai-widget,#vitaAiFab{transition:opacity .2s ease,transform .2s ease}",

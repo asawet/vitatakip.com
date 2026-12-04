@@ -54,12 +54,12 @@
 <!-- Font Awesome 6 CDN -->
 <link rel="preload" href="./vendor/fontawesome/webfonts/fa-solid-900.woff2" as="font" type="font/woff2" crossorigin=""/><!-- Ö12: giriş ekranında simgeler kare görünmesin (yazı tipi tanımı js/lazy-icon-fonts.js ile gelir) -->
 <!-- build:css -->
-<link rel="stylesheet" href="./css/app.css?v=3a4b0f89fe">
-<script defer src="./js/app.0.js?v=3a4b0f89fe"></script>
-<script defer src="./js/app.1.js?v=3a4b0f89fe"></script>
-<script defer src="./js/app.2.js?v=3a4b0f89fe"></script>
-<script defer src="./js/app.3.js?v=3a4b0f89fe"></script>
-<script defer src="./js/app.4.js?v=3a4b0f89fe"></script>
+<link rel="stylesheet" href="./css/app.css?v=bb9ddacaa6">
+<script defer src="./js/app.0.js?v=bb9ddacaa6"></script>
+<script defer src="./js/app.1.js?v=bb9ddacaa6"></script>
+<script defer src="./js/app.2.js?v=bb9ddacaa6"></script>
+<script defer src="./js/app.3.js?v=bb9ddacaa6"></script>
+<script defer src="./js/app.4.js?v=bb9ddacaa6"></script>
 <!-- /build:css -->
 <!-- Chart.js loads only if a trend chart is needed. -->
 <!-- PDF.js loads only when a user selects a PDF for analysis. -->
@@ -2768,7 +2768,7 @@ HL7 FHIR
 <!-- ============================================================== -->
 <div class="no-print fixed bottom-6 right-4 sm:right-6 z-50 flex flex-col items-end" id="vita-ai-widget">
 <!-- Sohbet Penceresi Paneli -->
-<div class="hidden mb-3 w-[92vw] sm:w-96 max-h-[82vh] h-[540px] bg-white rounded-3xl shadow-2xl border border-teal-500/30 flex flex-col overflow-hidden backdrop-blur-sm" id="vita-ai-chatbox">
+<div class="hidden mb-3 w-[92vw] sm:w-96 max-h-[82vh] h-[540px] bg-white rounded-3xl shadow-2xl border border-teal-500/30 flex flex-col overflow-hidden backdrop-blur-sm" aria-label="VitaAI Klinik Asistan" id="vita-ai-chatbox" role="dialog">
 <!-- Üst Başlık (Header) -->
 <div class="bg-gradient-to-r from-navy-950 via-slate-900 to-medTeal-700 p-3.5 text-white flex items-center justify-between shrink-0 border-b border-teal-500/30">
 <div class="flex items-center space-x-2.5">
@@ -2785,10 +2785,10 @@ HL7 FHIR
 </div>
 </div>
 <div class="flex items-center space-x-1.5">
-<button class="w-7 h-7 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white flex items-center justify-center text-xs transition cursor-pointer" onclick="VitaAIChat.clearChat()" title="Sohbeti Temizle" type="button">
+<button class="w-7 h-7 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white flex items-center justify-center text-xs transition cursor-pointer" aria-label="Sohbeti temizle" onclick="VitaAIChat.clearChat()" title="Sohbeti Temizle" type="button">
 <i class="fa-regular fa-trash-can"></i>
 </button>
-<button class="w-7 h-7 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white flex items-center justify-center text-xs transition cursor-pointer" onclick="VitaAIChat.toggle(false)" type="button">
+<button class="w-7 h-7 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white flex items-center justify-center text-xs transition cursor-pointer" aria-label="VitaAI'yi kapat" onclick="VitaAIChat.toggle(false)" type="button">
 <i class="fa-solid fa-xmark"></i>
 </button>
 </div>
@@ -3190,9 +3190,9 @@ HL7 FHIR
 </div>
 </div>
 <!-- MODAL: e-NABIZ PDF YÜKLEME MODALI -->
-<div class="fixed inset-0 z-50 bg-navy-950/80 backdrop-blur-md hidden items-center justify-center p-4" id="eNabizModal">
+<div aria-labelledby="eNabizModalTitle" aria-modal="true" class="fixed inset-0 z-50 bg-navy-950/80 backdrop-blur-md hidden items-center justify-center p-4" id="eNabizModal" role="dialog">
 <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border-2 border-teal-500 relative max-h-[92vh] overflow-y-auto animate-bounce-short">
-<button class="absolute right-5 top-5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition cursor-pointer" onclick="if(window.SoundEffects) SoundEffects.playClick(); closeENabizModal()">
+<button aria-label="e-Nabız penceresini kapat" class="absolute right-5 top-5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition cursor-pointer" onclick="if(window.SoundEffects) SoundEffects.playClick(); closeENabizModal()" type="button">
 <i class="fa-solid fa-xmark text-sm"></i>
 </button>
 <div class="flex items-center gap-3.5 mb-3">
@@ -3201,7 +3201,7 @@ HL7 FHIR
 </div>
 <div>
 <span class="text-[10px] font-black tracking-wider uppercase text-teal-800 bg-teal-50 px-2.5 py-0.5 rounded-full border border-teal-200">Cihazınızda okunur</span>
-<h3 class="text-base font-black text-navy-900 mt-0.5">e-Nabız Tahlil PDF'i Yükle</h3>
+<h3 class="text-base font-black text-navy-900 mt-0.5" id="eNabizModalTitle">e-Nabız Tahlil PDF'i Yükle</h3>
 </div>
 </div>
 <p class="text-xs text-slate-600 leading-relaxed">
@@ -3260,9 +3260,9 @@ HL7 FHIR
 </div>
 </div>
 <!-- MODAL: PROFİL DÜZENLEME MODALI -->
-<div class="fixed inset-0 z-50 bg-navy-950/70 backdrop-blur-sm hidden items-center justify-center p-4" id="profileModal">
+<div aria-labelledby="profileModalTitle" aria-modal="true" class="fixed inset-0 z-50 bg-navy-950/70 backdrop-blur-sm hidden items-center justify-center p-4" id="profileModal" role="dialog">
 <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-200 relative max-h-[92vh] overflow-y-auto">
-<button class="absolute right-6 top-6 text-slate-400 hover:text-slate-700 transition cursor-pointer" id="btnProfileModalClose" onclick="if(window.SoundEffects) SoundEffects.playClick(); closeProfileModal()">
+<button class="absolute right-6 top-6 text-slate-400 hover:text-slate-700 transition cursor-pointer" aria-label="Profil penceresini kapat" id="btnProfileModalClose" type="button" onclick="if(window.SoundEffects) SoundEffects.playClick(); closeProfileModal()">
 <i class="fa-solid fa-xmark text-lg"></i>
 </button>
 <div class="flex items-center gap-3">
@@ -3402,7 +3402,7 @@ HL7 FHIR
 </label>
 <div class="pt-1">
 <label class="text-[11px] font-bold text-slate-700 block mb-1" for="modalCustomMedications">Diğer Düzenli Reçeteli İlaçlarınız (Virgülle Ayırarak Yazabilirsiniz)</label>
-<input class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:border-teal-500 bg-white" id="modalCustomMedications" oninput="if(this.value.trim() && document.getElementById('modalChronicNone')) document.getElementById('modalChronicNone').checked = false;" placeholder="Örn: Euthyrox, Coumadin, Pantpas, Glucophage, Cipro..." type="text"/>
+<input class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:border-teal-500 bg-white" id="modalCustomMedications" oninput="if(this.value.trim() && document.getElementById('modalChronicNone')) document.getElementById('modalChronicNone').checked = false;" placeholder="Örn: Euthyrox, Coumadin, Glucophage" type="text"/>
 </div>
 <label class="flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer">
 <input class="rounded text-teal-600 focus:ring-teal-500" id="modalChronicNone" name="modal_chronic_none" onchange="toggleModalChronicNone(this)" type="checkbox" value="none"/>

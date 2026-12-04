@@ -12,7 +12,12 @@
   var EXTRA = {
     creatinine: { label: "Kreatinin / eGFR", summary: "eGFR, ırk katsayısı içermeyen CKD-EPI 2021 denklemiyle hesaplanır; evreler KDIGO sınıflamasına göre gösterilir.",
       sources: [{ title: "Inker LA ve ark. New Creatinine- and Cystatin C–Based Equations to Estimate GFR without Race. N Engl J Med 2021;385:1737-49 (PMID 34554658)", url: "https://doi.org/10.1056/NEJMoa2102953", check: "pubmed-kayit" }] },
-    alt: { label: "ALT", summary: "ALT 50 U/L üzeri, takviye güvenliği için uygulamaya özgü bir uyarı süzgecidir; tanı sınırı değildir. Laboratuvarınızın aralığı esastır.", sources: [] }
+    alt: { label: "ALT", summary: "ALT 50 U/L üzeri, takviye güvenliği için uygulamaya özgü bir uyarı süzgecidir; tanı sınırı değildir. Laboratuvarınızın aralığı esastır.",
+      // QA 2026-12-04: Kaynaklar listesinde ALT tek "0 kaynak" kalan göstergeydi. Kaynak PubMed'de doğrulandı (PMID 27995906);
+      // özet sağlıklı normal ALT üst sınırını verir. Uygulamanın 50 U/L güvenlik süzgeci bu kaynaktan türetilmemiştir (not'ta yazılı).
+      sources: [{ title: "Kwo PY, Cohen SM, Lim JK. ACG Clinical Guideline: Evaluation of Abnormal Liver Chemistries. Am J Gastroenterol 2017;112:18-35 (PMID 27995906)",
+        url: "https://doi.org/10.1038/ajg.2016.517", check: "pubmed",
+        note: "Sağlıklı kişide normal ALT üst sınırı erkekte 29–33, kadında 19–25 IU/L; üzerindeki değerler değerlendirilmelidir. Uygulamadaki 50 U/L uyarısı bu kılavuzdan alınmamıştır, takviye güvenliği için kullanılan geniş bir süzgeçtir." }] }
   };
 
   var CHECK_TEXT = {

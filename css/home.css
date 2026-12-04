@@ -505,7 +505,14 @@
 .vhs-dots{display:flex;gap:6px;justify-content:center}
 .vhs-dot{min-height:32px;padding:0 14px;border-radius:999px;border:1px solid #e2e8f0;background:#fff;color:#475569;font-size:12px;font-weight:800;cursor:pointer}
 .vhs-dot.is-on{background:#0f766e;border-color:#0f766e;color:#fff}
-.vhs-viewport{overflow:hidden;transition:height .3s ease;border-radius:18px}
+/* QA 2026-12-04: yuvarlak köşe (18px) kartınkinden (14.4px) büyüktü → kartın köşeleri/kenarı kırpılıyordu; overflow:hidden gölgeyi de
+   kesiyordu (kart alt kenara yapışık görünüyordu). Köşe kartın kendisinde; gölge için 14px taşma payı (destekleyen tarayıcıda).
+   Dinlenmede komşu sekme saydam (opacity; geçiş bitince), böylece pay içinde ya da kesirli genişlikte kenarı sağda belirmez.
+   visibility kullanılmaz: gizli sekmenin metni (innerText) okunabilir kalmalı; erişilebilirlikte zaten aria-hidden + inert. */
+.vhs-viewport{overflow:hidden;overflow:clip;overflow-clip-margin:14px;transition:height .3s ease}
+.vhs-pane{transition:opacity 0s linear .36s}
+.vhs-pane:not(.is-active){opacity:0}
+.vhs-pane.is-active{opacity:1;transition-delay:0s}
 .vhs-track{display:flex;align-items:flex-start;transition:transform .35s cubic-bezier(.2,.8,.2,1);will-change:transform}
 .vhs-pane{flex:0 0 100%;min-width:0}
 .vhs-pane > .vhs-card{margin:0 !important}

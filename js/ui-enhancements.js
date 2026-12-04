@@ -69,16 +69,42 @@
   var lastY = window.scrollY || 0, idle = null;
   function fab() { return document.getElementById("vitaAiFab"); }
   function chatOpen() { var box = document.getElementById("vita-ai-chatbox"); return box && !box.classList.contains("hidden"); }
-  function show() { var f = fab(); if (f) f.classList.remove("vita-fab-hidden"); }
+  /* QA 2026-12-04: düğme sabit durduğu için altında kalan bir denetimi (ör. Rapor > Doktorum "İzin ver") örtebiliyordu.
+     Altında tıklanabilir öğe varken görünmez; kaydırınca / sayfa değişince yeniden denetlenir. */
+  var CONTROL = 'button,a[href],input,select,textarea,label,summary,[role="button"],[role="tab"],[role="link"],[tabindex]:not([tabindex="-1"])';
+  function fixedLayer(el) { for (var e = el; e && e !== document.body; e = e.parentElement) { if (getComputedStyle(e).position === "fixed") return true; } return false; }
+  function covers() {
+    var f = fab(); if (!f || !document.elementsFromPoint) return false;
+    var r = f.getBoundingClientRect(); if (!r.width) return false;
+    var widget = f.parentElement, pts = [[.5, .5]];
+    // Düğme yuvarlak: merkez + çevresinde 8 nokta (kenarın hemen içi) — kenardaki birkaç piksellik örtüşme de yakalanır
+    for (var k = 0; k < 8; k++) { var t = k * Math.PI / 4; pts.push([.5 + .47 * Math.cos(t), .5 + .47 * Math.sin(t)]); }
+    for (var i = 0; i < pts.length; i++) {
+      var list = document.elementsFromPoint(r.left + r.width * pts[i][0], r.top + r.height * pts[i][1]);
+      for (var j = 0; j < list.length; j++) {
+        var el = list[j];
+        if (el === f || f.contains(el) || (widget && widget.contains(el))) continue;
+        var c = el.closest && el.closest(CONTROL);
+        if (c && !fixedLayer(c)) return true; // sabit katmanlar (alt menü, uyarı şeridi) kaydırmayla açılmaz: yerleşimleri CSS'te ayrılır
+        break; // yalnız en üstteki sayfa öğesine bakılır
+      }
+    }
+    return false;
+  }
+  function show() { var f = fab(); if (!f) return; if (!chatOpen() && covers()) f.classList.add("vita-fab-hidden"); else f.classList.remove("vita-fab-hidden"); }
   function hide() { var f = fab(); if (f && !chatOpen()) f.classList.add("vita-fab-hidden"); }
+  function later(ms) { clearTimeout(idle); idle = setTimeout(show, ms); }
   window.addEventListener("scroll", function () {
     var y = window.scrollY || 0;
     if (y > lastY + 6 && y > 120) hide();
     else if (y < lastY - 6 || y < 120) show();
     lastY = y;
-    clearTimeout(idle);
-    idle = setTimeout(show, 1400);
+    later(1400);
   }, { passive: true });
+  window.addEventListener("resize", function () { later(300); });
+  document.addEventListener("click", function () { later(450); }, true); // sekme / sayfa değişimi
+  if (document.readyState === "complete") later(800); else window.addEventListener("load", function () { later(800); }, { once: true });
+  window.VitaFab = { check: show, _covers: covers };
 })();
 
 /* Üst bar: günlük özet göstergeleri simgesi. Basınca VitaSkor ve sabah/öğle/akşam sayaçları açılır panelde görünür

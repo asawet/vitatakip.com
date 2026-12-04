@@ -205,6 +205,8 @@ html[data-theme="dark"] .vta-secondary:hover{background:rgba(20,184,166,.10)}
 .vta-rc-code{margin:0 0 12px;padding:14px 10px;border:1.5px dashed #14b8a6;border-radius:14px;background:#f0fdfa;color:#134e4a;text-align:center;font:800 20px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;word-break:break-all;user-select:all}
 .vta-primary:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
 .vt-rc-box{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:10px;padding:12px;border-radius:14px;background:#f0fdfa;border:1px solid #99f6e4}
+/* QA 2026-12-04: display:flex, tailwind'in .hidden kuralını eziyordu → "Yeni kurtarma kodunuz…" şablonu kod oluşturulmadan görünüyordu */
+.vt-rc-box.hidden{display:none}
 .vt-rc-code{font:800 17px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;color:#134e4a;word-break:break-all;user-select:all}
 html[data-theme="dark"] .vta-lead{color:#cbd5e1}
 html[data-theme="dark"] .vta-rc-code{background:rgba(20,184,166,.10);border-color:#2dd4bf;color:#99f6e4}

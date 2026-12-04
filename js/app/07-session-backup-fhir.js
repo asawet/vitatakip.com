@@ -603,12 +603,12 @@ function checkMidnightReset(userId) {
     function openENabizModal() {
       resetPdfDropzone();
       const modal = document.getElementById("eNabizModal");
-      if (modal) { modal.classList.remove("hidden"); modal.style.display = "flex"; }
+      if (modal) { modal.classList.remove("hidden"); modal.style.display = "flex"; if (window.VitaDialog) VitaDialog.opened(modal, { onEscape: closeENabizModal }); }
     }
 
     function closeENabizModal() {
       const modal = document.getElementById("eNabizModal");
-      if (modal) { modal.classList.add("hidden"); modal.style.display = "none"; }
+      if (modal) { modal.classList.add("hidden"); modal.style.display = "none"; if (window.VitaDialog) VitaDialog.closed(modal); }
       resetPdfDropzone();
     }
 

@@ -25,8 +25,8 @@
    // Add a single collapsed technical-log disclosure around clearly labelled technical sections only when safe to do so is not possible structurally;
    // keep existing result nodes visible and compact to avoid breaking output-generation hooks.
   }
-  // Remove the hidden lifestyle questionnaire from report output only; profile controls and data IDs stay available.
-  document.querySelectorAll('h4').forEach(h=>{if(h.textContent.includes('Beslenme ve güneşlenme (kısa anket)')){const section=h.closest('.hidden'); if(section){section.setAttribute('aria-hidden','true'); section.classList.add('vita-report-hidden-questionnaire');}}});
+  // (Kaldırıldı 2026-12-04) Eskiden "Beslenme ve güneşlenme (kısa anket)" başlığının h4.closest('.hidden') atasına
+  // aria-hidden yazılıyordu; o başlık yalnız profil sihirbazında olduğundan sihirbazın TAMAMI ekran okuyuculara gizleniyordu.
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();

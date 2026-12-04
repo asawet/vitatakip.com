@@ -16,7 +16,7 @@ const wr = (f, s) => fs.writeFileSync(path.join(root, f), s);
 const CSS = ['fontawesome', 'tailwind', 'style', 'auth', 'clinical', 'report', 'compact', 'home', 'overrides', 'food-alternatives', 'tools', 'tema-v2']
   .map(n => `css/${n}.css`);
 const JS = [
-  'js/sw-register.js', 'js/lazy-icon-fonts.js',
+  'js/sw-register.js', 'js/lazy-icon-fonts.js', 'js/diyalog-erisim.js',
   'js/app/01-hash-ses-tts.js', 'js/app/02-navigation.js', 'js/app/03-global-search.js', 'js/app/04-anamnesis-tabs.js',
   'js/app/05-clinical-rules.js', 'js/app/06-state-lab-reference.js', 'js/app/07-session-backup-fhir.js',
   'js/prescription_drugs_db.js', 'js/app/08-pdf-onboarding-conflicts.js', 'js/app/09-symptom-review-storage.js',

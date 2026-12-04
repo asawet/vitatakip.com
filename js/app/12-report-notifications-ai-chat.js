@@ -3211,6 +3211,23 @@ YANIT BİÇİMİ (zorunlu): Sıradan bir kullanıcının anlayacağı sade dille
           );
         }
 
+        // Uygulama kullanım soruları (ör. "❔ Uygulama Yardımı" düğmesi): klinik konu değil, adım adım kullanım rehberi.
+        // QA 2026-12-04: bu soru "tahlil" kelimesi içerdiği için boş "Laboratuvar özeti"ne düşüyordu.
+        const asksAppHelp = has("vitatakip uygulamasinda", "uygulamayi nasil", "uygulama nasil", "uygulamada nasil", "nasil kullanilir", "nasil kullanirim",
+          "adimlarini acikla", "nasil eklerim", "nereden eklerim", "nerede gorurum", "nereden gorurum", "uygulama yardim");
+        if (asksAppHelp) {
+          return `
+          <div class="mb-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-teal-500/15 text-teal-800 text-[10px] font-bold border border-teal-300">
+            <i class="fa-solid fa-circle-question text-teal-600"></i> VitaTakip Uygulama Yardımı
+          </div>
+          <div class="space-y-2 text-xs leading-relaxed">
+            <p><strong>Tahlil eklemek:</strong> Alttaki menüden <strong>Tahliller</strong>'e girin. <strong>e-Nabız PDF yükle</strong> ile e-Nabız'dan indirdiğiniz tahlil PDF'ini seçin ya da <strong>Değerleri elle gir</strong> ile sonuçları kendiniz yazıp tarihiyle kaydedin.</p>
+            <p><strong>Sonuç geçmişini görmek:</strong> Yine <strong>Tahliller</strong> sayfasındaki <strong>Geçmiş tahlillerim</strong> bölümünde kayıtlar tarih sırasıyla listelenir; arama kutusu ve tarih/durum süzgeçleriyle daraltabilirsiniz. Aynı göstergenin farklı tarihli ölçümleri varsa gidişat (trend) grafiği de görünür.</p>
+            <p><strong>Takviyelerinizi kaydetmek:</strong> <strong>Ana Sayfa</strong>'daki <strong>Takviye Ekle</strong> düğmesine basın; adını yazarak listeden seçin ya da barkodunu okutun, dozunu ve saatini girin. Aldıklarınızı “Bugünkü takviyelerim” kartında işaretleyebilirsiniz.</p>
+            <p class="rounded-lg bg-slate-50 border border-slate-200 p-2 text-slate-700">Adım adım tur için sol üstteki menüden (☰) <strong>Nasıl Kullanılır? Kılavuz &amp; Rehber</strong>'i açın; videolu anlatım vitatakip.com.tr/tanitim sayfasında.</p>
+          </div>`;
+        }
+
         // Konu toplayıcı: tek bir konuya erken return yapılmaz; eşleşen bütün başlıklar birleştirilir.
         const topics = [];
         const addTopic = (id, title, assessment, optimization) => {
@@ -3408,7 +3425,15 @@ YANIT BİÇİMİ (zorunlu): Sıradan bir kullanıcının anlayacağı sade dille
         const text = input.value.trim();
         // Gönder'e basıldığında sesli dinleme kesin olarak kapanır; tekrar sesle yazmak için mikrofona yeniden basılır.
         finishVoiceInputForSend();
-        if (!text) return;
+        if (!text) {
+          // QA 2026-12-04: boş soru sessizce yok sayılıyordu. Kutu işaretlenir, kısa uyarı gösterilir, odak kutuda kalır.
+          input.setAttribute("aria-invalid", "true");
+          input.addEventListener("input", function clearInvalid() { input.removeAttribute("aria-invalid"); }, { once: true });
+          if (typeof showToast === "function") showToast("Soru boş", "Göndermeden önce sorunuzu yazın ya da yukarıdaki hızlı düğmelerden birini seçin.", "warning");
+          input.focus();
+          return;
+        }
+        input.removeAttribute("aria-invalid");
         input.value = "";
         if (window.SoundEffects) SoundEffects.playClick();
         processUserQuery(text);
