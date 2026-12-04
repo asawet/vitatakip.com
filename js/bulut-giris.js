@@ -154,6 +154,9 @@
       kind = identifier.indexOf("@") !== -1 ? "email" : "username";
       var fullName = ($("cloudInputFullName") ? $("cloudInputFullName").value : "").trim().replace(/\s+/g, " ");
       if (fullName.length < 2) { setMessage("Lütfen adınızı en az 2 karakterle girin.", true, true); if ($("cloudInputFullName")) $("cloudInputFullName").focus(); return false; }
+      // Biçim denetimi alan sırasıyla (ad → e-posta/takma ad → şifre → tekrar → onay): "bad@" gibi eksik adres şifre
+      // uyarısından ÖNCE yakalanır; böylece hangi alanlar hatalı olursa olsun en üstteki hatalı alan gösterilir.
+      if (kind === "email" && VitaCloud.isValidEmail && !VitaCloud.isValidEmail(identifier)) { setMessage("Geçerli bir e-posta adresi girin (ör. ad@ornek.com).", true, true); if (idInput) idInput.focus(); return false; }
       if (kind === "email" && VitaCloud.isReservedEmail && VitaCloud.isReservedEmail(identifier)) { setMessage("\"@hesap.vitatakip.com.tr\" adresi takma ad hesaplarına ayrılmıştır. Kendi e-posta adresinizi yazın ya da \"@\" olmadan bir takma ad seçin.", true, true); if (idInput) idInput.focus(); return false; }
       // Yazım hatası şüphesi (ör. gamil.com): kullanıcı "düzelt" ya da "adresim doğru" demeden hesap açılmaz
       if (kind === "email" && window.VitaEmailTypo && VitaEmailTypo.gate(idInput)) { setMessage("E-posta adresinizi kontrol edin; yanlış yazılan adrese şifre sıfırlama e-postası ulaşmaz.", true, false); return false; }

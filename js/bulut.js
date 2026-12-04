@@ -531,6 +531,7 @@
     identityMismatch: identityMismatch,
     normalizeUsername: normalizeUsername,
     isValidUsername: isValidUsername,
+    isValidEmail: function (e) { return EMAIL_RE.test(String(e || "").trim().toLowerCase()); },
     usernameToEmail: usernameToEmail,
     identifierToEmail: identifierToEmail,
     isUsernameAccount: isUsernameAccount,

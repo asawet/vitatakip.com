@@ -108,7 +108,10 @@ footer a{text-decoration:none;font-weight:700;color:var(--brand)}
 .vid .v-tel{width:min(300px,78vw);margin-inline:auto;border-radius:30px;aspect-ratio:780/1688;border:10px solid #020617;box-shadow:0 30px 60px -30px rgba(0,0,0,.7)}
 .vid .v-masa{display:none;border-radius:16px;aspect-ratio:16/9}
 .vid .meta{margin:12px 0 0;font-size:13px;color:var(--muted);text-align:center}
-@media (min-width:900px){.videos{grid-template-columns:1fr 1fr}.vid .v-tel{display:none}.vid .v-masa{display:block}}
+/* Hangi video: fareli cihazda (ekran ölçeği %125-150 olan dizüstüde pencere 900px altına düşse bile) bilgisayar görünümü,
+   dokunmatikte geniş ekranda (tablet yatay) yine bilgisayar görünümü. Yan yana iki sütun yalnız 900px üstünde. */
+@media (min-width:900px){.videos{grid-template-columns:1fr 1fr}}
+@media (min-width:900px),(hover:hover) and (pointer:fine) and (min-width:560px){.vid .v-tel{display:none}.vid .v-masa{display:block}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}.phone{transform:none}}
 </style>
 </head>
@@ -269,5 +272,6 @@ footer a{text-decoration:none;font-weight:700;color:var(--brand)}
     <span><a href="../">Uygulama</a> · <a href="#gizlilik">Gizlilik</a> · <a href="#sss">SSS</a></span>
   </div>
 </footer>
+<script src="./video.js" defer></script>
 </body>
 </html>

@@ -513,6 +513,9 @@ html[data-theme="dark"] .vsp-lbl small { color: #94a3b8; }
 html.vl-pending { overflow: hidden; }
 html.vl-pending #vitaLegalOnboarding { position: fixed; inset: 0; z-index: 10001; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(2,6,23,.88); backdrop-filter: blur(8px); transition: opacity .35s ease; }
 #vitaLegalOnboarding.vl-hide { opacity: 0; pointer-events: none; }
+/* Onay kartındaki "Gizlilik Politikası ve KVKK Metnini Oku" bu pencereyi açar: kartın (10001) ÖNÜNDE görünmeli.
+   index.html'deki satır içi z-index:130 giriş/kayıt ekranı içindir; yalnız onay beklenirken yükseltilir. */
+html.vl-pending #kvkkInfoModal { z-index: 10002 !important; }
 #vitaLegalOnboarding .vl-card { width: 100%; max-width: 520px; max-height: 96dvh; overflow-y: auto; border-radius: 24px; background: #fff; box-shadow: 0 25px 60px rgba(0,0,0,.45); transition: transform .35s ease; }
 #vitaLegalOnboarding.vl-hide .vl-card { transform: translateY(-10px) scale(.98); }
 #vitaLegalOnboarding .vl-head { padding: 22px 20px 16px; text-align: center; color: #fff; background: linear-gradient(135deg,#0f172a,#0f766e); border-radius: 24px 24px 0 0; }
@@ -645,3 +648,8 @@ html:not([data-theme="dark"]) #dailySummaryPanel .text-sky-600{color:#0369a1}
 html[data-theme="dark"] .vdp-rows li,html[data-theme="dark"] .vdp-patient-note{background:rgba(148,163,184,.08)}
 html[data-theme="dark"] .vdp-note-del{color:#fda4af}
 html[data-theme="dark"] .vs-okdrawer>summary,html[data-theme="dark"] .rs-sub,html[data-theme="dark"] .vdr-mynotes-hint{color:#94a3b8}
+
+/* Simge yazı tipi (fa-solid-900, 171 simgelik 17 KB alt küme; <head>'de önceden yüklenir) ilk çizimden itibaren tanımlı:
+   eskiden yalnız js/lazy-icon-fonts.js ile sayfa yüklendikten 250 ms sonra ekleniyordu, o arada giriş ekranındaki simgeler
+   kutucuk (□) görünüyordu. "block": yazı tipi inene kadar kutucuk yerine kısa süre boşluk. Diğer FA dosyaları yine tembel. */
+@font-face { font-family: "Font Awesome 6 Free"; font-style: normal; font-weight: 900; font-display: block; src: url(../vendor/fontawesome/webfonts/fa-solid-900.woff2) format("woff2"); }
