@@ -11,15 +11,22 @@ test('geçersiz dosyalar ve boş/hatalı girişler zarifçe karşılanır', asyn
   const errors = collectErrors(page);
   await registerUser(page);
 
-  /* PDF alanına PDF olmayan dosya */
+  /* PDF alanına PDF olmayan dosya: "%PDF-" imzası yoksa pdf.js'e hiç verilmez (güvenlik denetimi 2026-11-29,
+     js/app/07-session-backup-fhir.js handlePdfUpload) */
   await page.evaluate(() => { navigateToView('view-labs'); openENabizModal(); });
   await page.locator('#eNabizPdfInput').setInputFiles({ name: 'tahlil.pdf', mimeType: 'application/pdf', buffer: Buffer.from('Bu bir PDF degil, duz metin.') });
-  await waitToast(page, /Hata \| PDF (katmanı okunamadı|yüklenemedi)/);
-  await expect(page.locator('#pdfUploadDropzoneArea')).toBeVisible();   // yeniden denenebilir hâle döner
+  await waitToast(page, /PDF değil \| Lütfen e-Nabız'dan indirdiğiniz PDF dosyasını seçin/);
+  await expect(page.locator('#pdfUploadDropzoneArea')).toBeVisible();   // yeniden denenebilir hâlde kalır
 
-  /* Boş (0 bayt) dosya */
+  /* İmzası var ama içi bozuk PDF: pdf.js açamaz, dropzone geri gelir */
+  await page.locator('#eNabizPdfInput').setInputFiles({ name: 'bozuk.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\nbozuk icerik, xref yok\n%%EOF') });
+  await waitToast(page, /Hata \| PDF (katmanı okunamadı|yüklenemedi)/);
+  await expect(page.locator('#pdfUploadDropzoneArea')).toBeVisible();
+
+  /* Boş (0 bayt) dosya: imza yok → "PDF değil" */
   await page.locator('#eNabizPdfInput').setInputFiles({ name: 'bos.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(0) });
-  await waitToast(page, /Hata \|/);
+  await waitToast(page, /PDF değil \|/);
+  await expect(page.locator('#pdfUploadDropzoneArea')).toBeVisible();
 
   /* Geçerli ama içinde tahlil olmayan PDF */
   const ctx = await browser.newContext(); const tmp = await ctx.newPage();
