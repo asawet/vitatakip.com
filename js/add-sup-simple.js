@@ -29,7 +29,9 @@
         '<span class="vsa-sg-t"><b>' + esc(it.urunAdi) + '</b><small>' + esc([it.marka, it.form || it.etkenMadde].filter(Boolean).join(" · ") || (it._source === "cache" ? "Daha önce eklediğiniz" : "")) + '</small></span></button>';
     });
     if (!rows) {
+      var aiOn = typeof window.vitaAiReachable === "function" && window.vitaAiReachable();
       rows = '<div class="vsa-sg-empty"><span><b>“' + esc(value.trim()) + '”</b> listede yok.</span>' +
+        (aiOn ? '<button type="button" data-ai="1"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Yapay zekâya sor</button>' : '') +
         '<button type="button" data-own="1"><i class="fa-solid fa-pen" aria-hidden="true"></i> Bu adla elle ekle</button></div>';
     }
     b.innerHTML = rows;
@@ -52,6 +54,25 @@
     if (typeof handleAddSupBarcodeDecoded === "function") handleAddSupBarcodeDecoded(it.urunAdi);
     var inp = $("addSupBarcodeInput"); if (inp) inp.value = it.urunAdi;
   }
+
+  /* Listede olmayan takviye adını yapay zekâya sor (js/app/18a-urun-modulleri.js askVitaAiForProductName) */
+  var aiBusy = false;
+  async function askAi() {
+    if (aiBusy || typeof window.askVitaAiForProductName !== "function") return;
+    var inp = $("addSupBarcodeInput"), typed = inp ? inp.value.trim() : "";
+    clearSuggest();
+    aiBusy = true;
+    var fb = function (m, tone) { if (typeof showAddSupFeedback === "function") showAddSupFeedback(m, tone, true); };
+    fb('<i class="fa-solid fa-circle-notch fa-spin"></i> “' + esc(typed) + '” yapay zekâya soruluyor…', "info");
+    try {
+      var r = await window.askVitaAiForProductName("supplement", typed);
+      if (!r.ok) { fb(window.vitaAiNameAskMessage("supplement", r.reason), "warning"); return; }
+      // Kart başlığı: "<etiket> tanıdı"
+      var label = r.fromCatalog ? "Yapay zekâ + takviye listesi" : "Yapay zekâ (adla arama)";
+      if (typeof window.applyAiBoxResultToSupplementForm === "function") window.applyAiBoxResultToSupplementForm(r.item, label, r.tur === "ilac" ? "medication" : "supplement");
+    } finally { aiBusy = false; }
+  }
+  window.askAddSupAi = askAi;
 
   function useOwnName() {
     var inp = $("addSupBarcodeInput"), nm = $("manualSupName");
@@ -76,6 +97,7 @@
     if (sg) { pick(sg.getAttribute("data-bc")); return; }
     var sp = e.target.closest && e.target.closest("#vsAddSuggest [data-sup-pick]");
     if (sp) { pickItem(Number(sp.getAttribute("data-sup-pick"))); return; }
+    if (e.target.closest && e.target.closest("#vsAddSuggest [data-ai]")) { askAi(); return; }
     if (e.target.closest && e.target.closest("#vsAddSuggest [data-own]")) { useOwnName(); return; }
     if (!(e.target.closest && e.target.closest(".vsa-search, #vsAddSuggest"))) clearSuggest();
   });

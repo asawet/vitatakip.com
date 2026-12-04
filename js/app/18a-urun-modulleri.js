@@ -983,7 +983,7 @@
         ? `<button type="button" class="vsa-sg" data-med-barcode="${esc(digits)}"><span class="vsa-sg-ico rx"><i class="fa-solid fa-barcode"></i></span><span class="vsa-sg-t"><b>Barkodu ara</b><small>${esc(digits)}</small></span></button>`
         : "";
       rows += vitaMedSuggestions.map((it, i) => `<button type="button" class="vsa-sg" data-med-pick="${i}"><span class="vsa-sg-ico rx"><i class="fa-solid fa-prescription-bottle-medical"></i></span><span class="vsa-sg-t"><b>${esc(it.urunAdi)}</b><small>${esc([it.etkenMadde, it.kategori].filter(Boolean).join(" · ") || (it._source === "cache" ? "Daha önce eklediğiniz" : ""))}</small></span></button>`).join("");
-      if (!rows) rows = `<div class="vsa-sg-empty"><span><b>“${esc(text)}”</b> ilaç listesinde yok.</span><button type="button" data-med-own="1"><i class="fa-solid fa-pen" aria-hidden="true"></i> Bu adla ekle</button></div>`;
+      if (!rows) rows = `<div class="vsa-sg-empty"><span><b>“${esc(text)}”</b> ilaç listesinde yok.</span>${vitaAiReachable() ? `<button type="button" data-med-ai="1"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Yapay zekâya sor</button>` : ""}<button type="button" data-med-own="1"><i class="fa-solid fa-pen" aria-hidden="true"></i> Bu adla ekle</button></div>`;
       box.innerHTML = rows;
       box.classList.remove("hidden");
     }
@@ -992,7 +992,7 @@
       if (event.key !== "Enter") return;
       event.preventDefault();
       const box = vitaMedEl("addMedSuggest");
-      const first = box && box.querySelector("[data-med-barcode], [data-med-pick], [data-med-own]");
+      const first = box && box.querySelector("[data-med-barcode], [data-med-pick], [data-med-own]"); // Enter yapay zekâya sormaz (hak harcanmasın)
       if (first) first.click();
       else if (String(event.target.value || "").trim()) useAddMedOwnName();
     }
@@ -1060,6 +1060,73 @@
     }
     window.lookupAddMedBarcode = lookupAddMedBarcode;
 
+    /* ---------- Listede olmayan adı yapay zekâya sorma (İlaç Ekle + Takviye Ekle, QA 2026-12-04) ----------
+       Yalnız düğmeye basınca sorulur (bulut hesabında her soru günlük haktan düşer). Yapay zekânın verdiği ad cihazdaki
+       listede (TİTCK / takviye kataloğu) varsa listedeki kayıt kullanılır; yoksa "kutuyla karşılaştırın" uyarılı öneri döner.
+       İlaç adı sağlık verisidir: ilaçta Ayarlar > Yapay zekâ veri paylaşım onayı gerekir (kutu fotoğrafıyla aynı kural). */
+    async function askVitaAiForProductName(mode, rawName) {
+      mode = vitaProductMode(mode);
+      const name = String(rawName || "").replace(/\s+/g, " ").trim().slice(0, 80);
+      if (name.length < 2) return { ok: false, reason: "short" };
+      if (!vitaAiReachable()) return { ok: false, reason: "noai" };
+      if (mode === "medication" && !vitaHasAiHealthConsent()) return { ok: false, reason: "consent" };
+      if (typeof window.callGeminiWithFallback !== "function") return { ok: false, reason: "failed" };
+      const what = mode === "medication" ? "bir ilacın" : "bir vitamin / gıda takviyesinin";
+      const prompt = `Kullanıcı Türkiye'de satılan ${what} adını arama kutusuna şöyle yazdı: ${JSON.stringify(name)}. ` +
+        `Yazım hatası, eksik harf veya kısaltma olabilir. Bu yazımın hangi ürüne karşılık geldiğini biliyorsan şu JSON nesnesini döndür: ` +
+        `{"urunAdi": "", "marka": "", "etkenMadde": "", "form": "", "dozaj": "", "tur": "ilac" ya da "takviye", "emin": true}. ` +
+        `urunAdi ürünün Türkiye'deki doğru ticari adı olsun; etkenMadde Türkçe etken madde adı. Ürünü tanımıyorsan ya da yazım birden çok ` +
+        `farklı ürüne uyabiliyorsa tahmin etme: urunAdi boş, emin false olsun. Doz önerisi, kullanım talimatı veya tıbbi tavsiye yazma. Sadece saf JSON döndür.`;
+      let res;
+      try { res = await window.callGeminiWithFallback(prompt, null, "image/jpeg", { expectBoxJson: true, mode, showFallbackToast: false, timeoutMs: 20000 }); }
+      catch (_) { return { ok: false, reason: "failed" }; }
+      if (!res || res.usedLocalFallback) return { ok: false, reason: "failed" };
+      const json = typeof window.parseGeminiBoxJsonResponse === "function" ? window.parseGeminiBoxJsonResponse(res.text) : null;
+      let emin = true;
+      try { const c = String(res.text || "").replace(/```(?:json)?/gi, ""); const raw = JSON.parse(c.slice(c.indexOf("{"), c.lastIndexOf("}") + 1)); emin = raw.emin !== false; } catch (_) {}
+      const aiName = String(json?.urunAdi || "").trim().slice(0, 120);
+      if (!aiName || !emin) return { ok: false, reason: "unknown" };
+      const tur = /takviye/i.test(String(json?.tur || "")) ? "takviye" : (/ila[cç]/i.test(String(json?.tur || "")) ? "ilac" : "");
+      // Yapay zekânın adı listede varsa (ilk kelime aynı) listedeki kayıt esas alınır: ruhsatlı ad + barkod + ATC.
+      const firstWord = s => vitaFold(s).split(/\s+/)[0] || "";
+      const head = firstWord(aiName);
+      const hit = head.length >= 3 ? searchVitaProducts(mode, aiName, 5).find(it => firstWord(it.urunAdi) === head) : null;
+      if (hit) return { ok: true, fromCatalog: true, tur, item: { ...hit } };
+      return { ok: true, fromCatalog: false, tur, item: {
+        urunAdi: aiName, marka: String(json.marka || "").trim().slice(0, 80), etkenMadde: String(json.etkenMadde || "").trim().slice(0, 160),
+        form: String(json.form || "").trim().slice(0, 60), dozaj: String(json.dozaj || "").trim().slice(0, 80)
+      } };
+    }
+    window.askVitaAiForProductName = askVitaAiForProductName;
+    window.vitaAiReachable = vitaAiReachable; // aynı işlev (sarmalanırsa kendini çağırırdı)
+    window.vitaAiNameAskMessage = function (mode, reason) {
+      const link = typeof vitaAiSettingsLinkHtml === "function" ? " " + vitaAiSettingsLinkHtml() : "";
+      if (reason === "consent") return `İlaç adını yapay zekâya sormak için Ayarlar > Yapay zekâ bölümünden veri paylaşım onayı verin.${link}`;
+      if (reason === "noai") return `Yapay zekâ için VitaTakip hesabıyla giriş yapın ya da Gemini API anahtarı ekleyin.${link}`;
+      if (reason === "unknown") return "Yapay zekâ bu adı kesin olarak tanımadı. Yazımı kutudakiyle karşılaştırın ya da “Bu adla ekle” ile elle ekleyin.";
+      return "Yapay zekâ şu an yanıt vermedi (bağlantı sorunu ya da günlük yapay zekâ hakkı dolmuş olabilir). Adı elle ekleyebilirsiniz.";
+    };
+
+    let vitaAddMedAiBusy = false;
+    async function askAddMedAi() {
+      if (vitaAddMedAiBusy) return;
+      const s = vitaMedEl("addMedSearchInput");
+      const typed = String(s?.value || "").trim();
+      clearAddMedSuggest();
+      vitaAddMedAiBusy = true;
+      setAddMedStatus(`<i class="fa-solid fa-circle-notch fa-spin"></i> “${escapeHtmlText(typed)}” yapay zekâya soruluyor…`, "info");
+      try {
+        const r = await askVitaAiForProductName("medication", typed);
+        if (!r.ok) { setAddMedStatus(window.vitaAiNameAskMessage("medication", r.reason), "warn"); return; }
+        vitaMedLookup = null;
+        applyAddMedItem(r.item, r.fromCatalog
+          ? { barcode: vitaBarcodeKey(r.item.barcode), sourceLabel: `${r.item._source === "titck" ? vitaTitckSourceLabel() : VITA_PRODUCT_MODES.medication.catalogLabel} (yapay zekâ “${typed}” yazımını eşleştirdi)` }
+          : { sourceLabel: "Yapay zekâ önerisi (adla arama) — listede yok, kutudaki adla karşılaştırın", verifyHint: true });
+        if (r.tur === "takviye") setAddMedStatus(`${vitaMedEl("addMedStatus")?.innerHTML || ""}<span class="vam-warn">Bu ürün bir takviye gibi görünüyor; takviyeler Ana Sayfa'daki "Takviye ekle" bölümünden eklenir.</span>`, "warn");
+      } finally { vitaAddMedAiBusy = false; }
+    }
+    window.askAddMedAi = askAddMedAi;
+
     function useAddMedOwnName() {
       const s = vitaMedEl("addMedSearchInput");
       const name = vitaMedEl("addMedName");
@@ -1082,6 +1149,7 @@
       }
       const bcBtn = t.closest("#addMedSuggest [data-med-barcode]");
       if (bcBtn) { lookupAddMedBarcode(bcBtn.dataset.medBarcode); return; }
+      if (t.closest("#addMedSuggest [data-med-ai]")) { askAddMedAi(); return; }
       if (t.closest("#addMedSuggest [data-med-own]")) { useAddMedOwnName(); return; }
       if (!t.closest("#addMedicationModal .vsa-search, #addMedSuggest")) clearAddMedSuggest();
     });

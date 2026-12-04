@@ -534,6 +534,7 @@ html[data-theme="dark"] .vsa-sg-t small{color:#94a3b8}
 html[data-theme="dark"] .vsa-sg-tag{background:rgba(99,102,241,.20);color:#a5b4fc}
 html[data-theme="dark"] .vsa-sg-empty{color:#94a3b8}
 html[data-theme="dark"] .vsa-sg-empty button{border:1px solid rgba(45,212,191,.35);background:rgba(20,184,166,.10);color:#5eead4}
+html[data-theme="dark"] .vsa-sg-empty button[data-med-ai],html[data-theme="dark"] .vsa-sg-empty button[data-ai]{border-color:rgba(165,180,252,.4);background:rgba(99,102,241,.14);color:#c7d2fe}
 html[data-theme="dark"] .vsa-btn{border:1px solid rgba(148,163,184,.32);background:#0f172a;color:#f1f5f9}
 html[data-theme="dark"] .vsa-btn:hover{background:#111c31}
 html[data-theme="dark"] .vsa-frame{border:2px solid rgba(45,212,191,.35)}

@@ -26,6 +26,8 @@
 .vsa-sg-tag{font-size:10px;font-weight:800;border-radius:999px;padding:2px 8px;background:#e0e7ff;color:#3730a3;white-space:nowrap}
 .vsa-sg-empty{padding:12px;font-size:12px;color:#64748b;display:flex;flex-direction:column;gap:6px}
 .vsa-sg-empty button{align-self:flex-start;border:1px solid #99f6e4;background:#f0fdfa;color:#0f766e;font-weight:800;font-size:12px;border-radius:10px;padding:6px 10px;cursor:pointer}
+/* "Yapay zekâya sor" (listede olmayan ad): diğer yapay zekâ düğmeleriyle aynı mor-lacivert ton */
+.vsa-sg-empty button[data-med-ai],.vsa-sg-empty button[data-ai]{border-color:#c7d2fe;background:#eef2ff;color:#3730a3}
 
 .vsa-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .vsa-btn{min-height:44px;border:1px solid #cbd5e1;border-radius:13px;background:#fff;color:#0f172a;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;padding:0 10px}
