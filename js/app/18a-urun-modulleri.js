@@ -357,10 +357,15 @@
     window.guessVitaManufacturer = guessVitaManufacturer;
 
     /* ---------- 5) Gemini ile barkod tanımlama (yalnızca anahtar varsa; tahmin olarak işaretlenir) ---------- */
+    function vitaAiReachable() {
+      return typeof isVitaAIAvailable === "function" ? Boolean(isVitaAIAvailable()) : (typeof getGeminiApiKey === "function" && Boolean(getGeminiApiKey()));
+    }
     function vitaHasAiHealthConsent() {
       return Boolean(activeUserId && safeLocalStorageGetItem(`vita_ai_consent_${activeUserId}`) === "true");
     }
     function canUseVitaGeminiForBarcode(mode) {
+      // Yalnız KİŞİSEL anahtarla: yapay zekâ barkod numarasından ürünü nadiren bilir; bulut hesabında her bilinmeyen barkod
+      // günlük sınırlı haktan (10 soru) düşerdi. Bulut kullanıcısına bilinmeyen barkodda kutu fotoğrafı ("Yapay Zekâ ile Bul") önerilir.
       const hasKey = typeof getGeminiApiKey === "function" && Boolean(getGeminiApiKey());
       // İlaç barkodu sağlık verisidir (hangi ilacı kullandığınızı gösterir): Ayarlar'daki paylaşım onayı da gerekir.
       return hasKey && (vitaProductMode(mode) === "supplement" || vitaHasAiHealthConsent());
@@ -1044,11 +1049,11 @@
         return result;
       }
       const esc = v => escapeHtmlText(v);
-      const aiReady = typeof getGeminiApiKey === "function" && getGeminiApiKey() && vitaHasAiHealthConsent();
+      const aiReady = vitaAiReachable() && vitaHasAiHealthConsent();
       setAddMedStatus(
         `<b>Bu barkod ilaç listesinde yok (${esc(key)}).</b>${result.guess?.text ? `<span class="vam-src">${esc(result.guess.text)}</span>` : ""}<span>Kutunun fotoğrafıyla yapay zekâya buldurabilir ya da adını elle yazabilirsiniz; bu barkod seçtiğiniz ilaçla eşlenip bir dahaki sefere doğrudan tanınır.</span>` +
         `<span class="vam-acts"><button type="button" class="vam-act vam-act-ai" onclick="triggerAddMedPhoto()"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Yapay Zekâ ile Bul</button><button type="button" class="vam-act" onclick="document.getElementById('addMedName').focus()"><i class="fa-solid fa-pen" aria-hidden="true"></i> Elle yaz</button></span>` +
-        (aiReady ? "" : `<span class="vam-src">${typeof getGeminiApiKey === "function" && getGeminiApiKey() ? "Yapay zekâ için veri paylaşım onayı gerekir." : "Yapay zekâ için Gemini API anahtarı gerekir."} ${typeof vitaAiSettingsLinkHtml === "function" ? vitaAiSettingsLinkHtml() : ""}</span>`),
+        (aiReady ? "" : `<span class="vam-src">${vitaAiReachable() ? "Yapay zekâ için veri paylaşım onayı gerekir." : "Yapay zekâ için VitaTakip hesabıyla giriş yapın ya da Gemini API anahtarı ekleyin."} ${typeof vitaAiSettingsLinkHtml === "function" ? vitaAiSettingsLinkHtml() : ""}</span>`),
         "warn"
       );
       return result;
@@ -1451,8 +1456,8 @@
       stopVitaMedCamera();
       if (event?.target) event.target.value = "";
       const pendingBarcode = vitaMedLookup && vitaMedLookup.found === false && vitaMedLookup.barcode ? vitaMedLookup.barcode : "";
-      if (!(typeof getGeminiApiKey === "function" && getGeminiApiKey())) {
-        setAddMedStatus(`Kutuyu yapay zekâyla tanımak için Ayarlar > Yapay zekâ bölümüne Gemini API anahtarı ekleyin ya da ilacın adını yazın. ${typeof vitaAiSettingsLinkHtml === "function" ? vitaAiSettingsLinkHtml() : ""}`, "warn");
+      if (!vitaAiReachable()) {
+        setAddMedStatus(`Kutuyu yapay zekâyla tanımak için VitaTakip hesabıyla giriş yapın ya da Ayarlar > Yapay zekâ bölümüne Gemini API anahtarı ekleyin; ilacın adını da yazabilirsiniz. ${typeof vitaAiSettingsLinkHtml === "function" ? vitaAiSettingsLinkHtml() : ""}`, "warn");
         return;
       }
       if (!vitaHasAiHealthConsent()) {

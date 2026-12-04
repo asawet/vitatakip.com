@@ -1766,9 +1766,10 @@ window.VitaAIChat = VitaAIChat;
         showToast("Fotoğraf seçilmedi", "Önce kutunun fotoğrafını çekin veya cihazdan seçin.", "warning");
         return;
       }
-      const storedGeminiKey = String(typeof getGeminiApiKey === "function" ? getGeminiApiKey() : "").trim();
+      // Kişisel anahtar ya da bulut hesabındaki VitaTakip yapay zekâsı (proxy işareti) — eskiden yalnız kişisel anahtar.
+      const storedGeminiKey = String(typeof getVitaAIKeyOrProxy === "function" ? getVitaAIKeyOrProxy() : (typeof getGeminiApiKey === "function" ? getGeminiApiKey() : "")).trim();
       if (!storedGeminiKey) {
-        showToast("Gemini API anahtarı gerekli", "Kutuyu yapay zekâ ile tanımak için Ayarlar > Yapay zekâ bölümüne anahtar ekleyin. Barkodlu ürünlerde 'Fotoğraftaki barkodu tekrar oku' anahtarsız çalışır.", "warning");
+        showToast("Yapay zekâ kullanılamıyor", "Kutuyu yapay zekâ ile tanımak için VitaTakip hesabıyla giriş yapın ya da Ayarlar > Yapay zekâ bölümüne Gemini API anahtarı ekleyin. Barkodlu ürünlerde 'Fotoğraftaki barkodu tekrar oku' yapay zekâsız çalışır.", "warning");
         return;
       }
       /* Onay kutusu kendiliğinden işaretlenmez: işaretli değilse fotoğraf gönderilmeden önce açıkça sorulur. */

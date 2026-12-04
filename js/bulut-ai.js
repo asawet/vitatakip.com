@@ -39,6 +39,19 @@
     return copy;
   }
 
+  /* Uygulama fotoğrafı Gemini REST'in alt çizgili yazımıyla gönderir (inline_data / mime_type); ai-proxy yalnız camelCase
+     (inlineData / mimeType) parçaları geçirir. Dönüştürülmezse fotoğraf sunucuda atılıyor, yapay zekâ yalnız metni görüp
+     kutuyu "bulamıyordu" (QA 2026-12-04). Google iki yazımı da kabul eder; dönüşüm doğrudan anahtarla gidişi etkilemez. */
+  function camelParts(body) {
+    (body && body.contents || []).forEach(function (c) {
+      (c && c.parts || []).forEach(function (p) {
+        if (p && p.inline_data && !p.inlineData) { p.inlineData = { mimeType: p.inline_data.mime_type || p.inline_data.mimeType, data: p.inline_data.data }; delete p.inline_data; }
+      });
+    });
+    return body;
+  }
+  window.__vitaCamelParts = camelParts; // test için
+
   function err(message, extra) { return Object.assign(new Error(message), extra || {}); }
 
   async function generate(body, options) {
@@ -57,7 +70,7 @@
       res = await fetch(VitaCloud.config.url + "/functions/v1/ai-proxy", {
         method: "POST",
         headers: { "Content-Type": "application/json", apikey: VitaCloud.config.publishableKey, Authorization: "Bearer " + token },
-        body: JSON.stringify({ body: scrubName(body) }),
+        body: JSON.stringify({ body: camelParts(scrubName(body)) }),
         signal: ctrl ? ctrl.signal : options.signal
       });
     } finally { if (timer) clearTimeout(timer); }

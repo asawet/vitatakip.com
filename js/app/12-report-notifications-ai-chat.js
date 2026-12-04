@@ -2196,9 +2196,10 @@ function getDoctorReportMode() {
           : "text-[10px] px-2.5 py-0.5 rounded-full font-bold bg-slate-100 text-slate-700 border border-slate-200";
         badge.textContent = key ? "Gemini bağlı ✓" : "Yerel Asistan";
       }
+      const aiOn = Boolean(key) || (typeof isVitaAIAvailable === "function" && isVitaAIAvailable()); // bulut hesabında VitaTakip yapay zekâsı da sayılır
       document.querySelectorAll("[data-vita-requires-gemini]").forEach(el => {
-        el.classList.toggle("opacity-60", !key);
-        el.title = key ? "" : "Bu özellik için Ayarlar > Yapay zekâ bölümüne Gemini API anahtarı ekleyin.";
+        el.classList.toggle("opacity-60", !aiOn);
+        el.title = aiOn ? "" : "Bu özellik için VitaTakip hesabıyla giriş yapın ya da Ayarlar > Yapay zekâ bölümüne Gemini API anahtarı ekleyin.";
       });
       updateAIProviderUI();
       updateGeminiActiveModelUI();
