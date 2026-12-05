@@ -40,6 +40,14 @@ try {
     await sleep(200);
     const back = await p.evaluate(() => { const r = document.getElementById('vlAgree').getBoundingClientRect(); const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return el && el.closest('#vitaLegalOnboarding') !== null; });
     ok(back, '1: KVKK kapanınca onay kartı yeniden önde');
+    // KVKK 2026/347: aydınlatma için "kabul" istenmez, ayrı "okudum ve anladım" kutusu; iki kutu da işaretlenince devam
+    const vl = await p.evaluate(() => {
+      const a = document.getElementById('vlAgree'), k = document.getElementById('vlKvkkRead'), b = document.getElementById('vlAccept');
+      const txt = document.getElementById('vitaLegalOnboarding').innerText;
+      const s = []; a.click(); s.push(b.disabled); k.click(); s.push(b.disabled); a.click(); s.push(b.disabled); a.click();
+      return { s, kText: k.closest('label').innerText.trim(), noKabulKvkk: !/Aydınlatma Metni'ni okudum, kabul/.test(txt), btn: b.textContent.trim() };
+    });
+    ok(vl.s.join() === 'true,false,true' && /okudum ve anladım/.test(vl.kText) && vl.noKabulKvkk && vl.btn === 'Devam Et', '1: Aydınlatma ayrı kutuda "okudum ve anladım"; iki kutu işaretlenmeden devam edilemez ' + JSON.stringify(vl));
     // 3: madde sayısı
     const cnt = await p.evaluate(() => {
       const sub = document.querySelector('#kvkkInfoModal .text-teal-100').textContent;

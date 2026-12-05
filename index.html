@@ -54,12 +54,12 @@
 <!-- Font Awesome 6 CDN -->
 <link rel="preload" href="./vendor/fontawesome/webfonts/fa-solid-900.woff2" as="font" type="font/woff2" crossorigin=""/><!-- Ö12: giriş ekranında simgeler kare görünmesin (yazı tipi tanımı js/lazy-icon-fonts.js ile gelir) -->
 <!-- build:css -->
-<link rel="stylesheet" href="./css/app.css?v=17d43b73b0">
-<script defer src="./js/app.0.js?v=17d43b73b0"></script>
-<script defer src="./js/app.1.js?v=17d43b73b0"></script>
-<script defer src="./js/app.2.js?v=17d43b73b0"></script>
-<script defer src="./js/app.3.js?v=17d43b73b0"></script>
-<script defer src="./js/app.4.js?v=17d43b73b0"></script>
+<link rel="stylesheet" href="./css/app.css?v=fbc96c6d04">
+<script defer src="./js/app.0.js?v=fbc96c6d04"></script>
+<script defer src="./js/app.1.js?v=fbc96c6d04"></script>
+<script defer src="./js/app.2.js?v=fbc96c6d04"></script>
+<script defer src="./js/app.3.js?v=fbc96c6d04"></script>
+<script defer src="./js/app.4.js?v=fbc96c6d04"></script>
 <!-- /build:css -->
 <!-- Chart.js loads only if a trend chart is needed. -->
 <!-- PDF.js loads only when a user selects a PDF for analysis. -->
@@ -90,8 +90,9 @@
 <p>Girdiğiniz tahlil, belirti ve profil bilgileri önce cihazınızın yerel hafızasında işlenir; hesabınızda açık rızanızla, yalnızca sizin görebileceğiniz şekilde Avrupa Birliği’ndeki (Frankfurt) VitaTakip bulut veritabanında saklanır. Reklam veya profilleme amacıyla hiçbir üçüncü tarafla paylaşılmaz; yalnızca sizin kodla izin verdiğiniz doktor, kayıtlarınızı salt okunur görebilir.</p>
 <button type="button" class="vl-link" id="vlReadPolicy">Gizlilik Politikası ve KVKK Metnini Oku</button>
 </section>
-<label class="vl-check"><input type="checkbox" id="vlAgree"/><span>Tıbbi Sorumluluk Reddi'ni ve KVKK Aydınlatma Metni'ni okudum, kabul ediyorum.</span></label>
-<button type="button" class="vl-btn" id="vlAccept" disabled>Kabul Et ve Devam Et</button>
+<label class="vl-check"><input type="checkbox" id="vlAgree"/><span>Tıbbi Sorumluluk Reddi'ni okudum ve kabul ediyorum.</span></label>
+<label class="vl-check"><input type="checkbox" id="vlKvkkRead"/><span>KVKK Aydınlatma Metni'ni okudum ve anladım.</span></label>
+<button type="button" class="vl-btn" id="vlAccept" disabled>Devam Et</button>
 </div>
 </div>
 </div>
@@ -3625,7 +3626,7 @@ HL7 FHIR
 <!-- KVKK ve veri akışı açıklaması: gizlilik/uyum garantisi değildir. -->
 <div aria-hidden="true" class="hidden fixed inset-0 z-[130] bg-navy-950/80 backdrop-blur-sm items-center justify-center p-3 sm:p-4 no-print" id="kvkkInfoModal" style="z-index:130;background:rgba(2,6,23,.93);padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom));overscroll-behavior:contain" onclick="if(event.target===this) closeKvkkInfoModal()">
 <section aria-labelledby="kvkkInfoTitle" aria-modal="true" class="w-full max-w-xl max-h-[92dvh] overflow-y-auto rounded-3xl bg-white shadow-2xl border border-teal-300" role="dialog">
-<div class="flex items-center justify-between gap-3 rounded-t-3xl bg-gradient-to-r from-navy-900 to-medTeal-700 px-5 py-4 text-white"><div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center"><i class="fa-solid fa-shield-halved text-xl"></i></span><div><h2 class="text-base font-black" id="kvkkInfoTitle">Gizlilik Politikası &amp; KVKK Aydınlatma Metni</h2><p class="text-[10px] text-teal-100">VitaTakip · 12 maddede veri işleme özeti</p></div></div><button aria-label="Kapat" class="w-9 h-9 rounded-xl hover:bg-white/15" onclick="closeKvkkInfoModal()" type="button"><i class="fa-solid fa-xmark"></i></button></div>
+<div class="flex items-center justify-between gap-3 rounded-t-3xl bg-gradient-to-r from-navy-900 to-medTeal-700 px-5 py-4 text-white"><div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center"><i class="fa-solid fa-shield-halved text-xl"></i></span><div><h2 class="text-base font-black" id="kvkkInfoTitle">Gizlilik Politikası &amp; KVKK Aydınlatma Metni</h2><p class="text-[10px] text-teal-100">VitaTakip · 13 maddede veri işleme özeti</p></div></div><button aria-label="Kapat" class="w-9 h-9 rounded-xl hover:bg-white/15" onclick="closeKvkkInfoModal()" type="button"><i class="fa-solid fa-xmark"></i></button></div>
 <div class="space-y-3 p-4 sm:p-5 text-xs leading-relaxed text-slate-700" id="kvkkInfoBody">
 <ol class="list-decimal space-y-3 pl-5" style="list-style:decimal;padding-left:1.4rem;display:flex;flex-direction:column;gap:12px;margin:0">
 <li><strong>Kapsam ve veri sorumlusu.</strong> Bu metin, VitaTakip'te işlenen kişisel verilere ilişkin 6698 sayılı KVKK kapsamındaki aydınlatma özetidir. Uygulama eğitim ve klinik karar desteği amacıyla sunulur.</li>
@@ -3638,7 +3639,8 @@ HL7 FHIR
 <li><strong>Uygulama kapalıyken bildirim.</strong> Bildirimleri açarsanız cihazınızın tarayıcı bildirim adresi (push aboneliği) ve saat diliminiz VitaTakip sunucusunda saklanır. Sunucu, buluttaki ilaç / takviye saatlerinize göre hatırlatmayı ve doktor mesajı, erişim isteği gibi olay bildirimlerini tarayıcınızın bildirim servisi (ör. Google, Apple) üzerinden gönderir; içerik uçtan uca şifrelidir. Doktor notlarının içeriği bildirimde gösterilmez. Bildirimleri kapatınca ya da çıkış yapınca bu cihazın aboneliği silinir.</li>
 <li><strong>Takviye barkodu paylaşımı.</strong> Listede bulunmayan bir takviyenin barkodunu ürün adıyla kaydettiğinizde (Takviye Ekle sayfasındaki tercih açıksa) yalnızca <em>barkod, ürün adı, marka ve etken madde</em> ortak listeye öneri olarak gönderilir; adınız, hesabınız ve sağlık kayıtlarınız gönderilmez (farklı kişi sayımı için hesap kimliğinizin geri çevrilemez bir özeti tutulur). Kutu fotoğrafıyla tanıma kullandıysanız fotoğraf, barkod ve adın doğrulanması için VitaTakip sunucusu üzerinden Google Gemini'ye gönderilir ve saklanmaz. İlaç barkodları paylaşılmaz. Tercihi aynı sayfadan kapatabilirsiniz.</li>
 <li><strong>Güvenlik ve sınırlar.</strong> Bulut bağlantısı şifrelidir (HTTPS); bulut hesabının şifresi bizde değil, kimlik doğrulama hizmetinde özetlenmiş olarak tutulur. Bulut için otomatik yedekleme yoktur; kayıtlarınızı korumak için Ayarlar'dan düzenli olarak "Yedek İndir" dosyası alın. Takma adla açılan hesapta e-posta olmadığından şifre yalnız size verilen kurtarma koduyla sıfırlanabilir; kodu saklamadıysanız şifre sıfırlanamaz (yeni kodu Ayarlar &gt; Hesap ve güvenlik'ten alabilirsiniz). Tarayıcı yerel depolaması şifrelenmemiştir; cihazı ortak kullanıyorsanız gerçek sağlık verisi girmeyin. API anahtarı tarayıcıda saklandığından bu cihaza erişen biri tarafından görülebilir; anahtarınızı Google hesabınızdan dilediğiniz zaman iptal edebilirsiniz. Tarayıcı verilerini temizlerseniz yalnızca bu cihazdaki kopya silinir; buluta gönderilmiş kayıtlarınız hesabınızla yeniden giriş yaptığınızda geri gelir (henüz gönderilmemiş değişiklikler kaybolabilir). Bu uygulama otomatik KVKK uyumluluğu garantisi vermez.</li>
-<li><strong>Haklarınız.</strong> KVKK madde 11 uyarınca verilerinize erişme, düzeltme, silme ve işlenmesine itiraz etme hakkınız vardır. Kayıtlarınızı uygulamada düzeltebilir, "Yedek İndir" ile bir kopyasını alabilirsiniz. Ayarlar'daki "Hesabımı ve verilerimi sil" giriş bilgilerinizi, buluttaki tüm kayıtlarınızı ve bu tarayıcıdaki kopyaları kalıcı olarak siler; açık rızanızı bu yolla geri alabilirsiniz. Hesabınızı silerseniz doktorunuzun size yazdığı notlar doktorda kalır ancak kimliğinizden ayrıştırılır ("Anonim hasta"); hem siz hem doktor hesabını silerse not da kalıcı olarak silinir.</li>
+<li><strong>Toplama yöntemi ve hukuki sebepler.</strong> Verileriniz uygulamaya kendiniz girdiğinizde ya da yüklediğinizde elektronik ortamda toplanır. Sağlık kayıtlarınızın bulutta saklanması ve yurt dışında (AB) işlenmesi kayıt ekranında verdiğiniz <em>açık rızaya</em> (KVKK m.6 ve m.9); yapay zekâya soru veya kutu fotoğrafı gönderilmesi o özellik için ayrıca verdiğiniz <em>açık rızaya</em> dayanır. Hesap ve giriş bilgileri, şifre sıfırlama ve bildirim aboneliği hizmetin sunulması için <em>sözleşmenin ifası</em> (m.5/2-c); hata kaydı, kurtarma denemesi kaydı, geri bildirim ve takviye barkodu önerisi uygulamanın güvenliği ve iyileştirilmesi için <em>meşru menfaate</em> (m.5/2-f) dayanır.</li>
+<li><strong>Haklarınız.</strong> KVKK madde 11 uyarınca verilerinizin işlenip işlenmediğini öğrenme, işlenmişse bilgi talep etme, işlenme amacını ve amaca uygun kullanılıp kullanılmadığını öğrenme, yurt içinde veya yurt dışında aktarıldığı üçüncü kişileri bilme, eksik veya yanlış işlenmişse düzeltilmesini ve silinmesini isteme, bu işlemlerin aktarıldığı üçüncü kişilere bildirilmesini isteme, yalnızca otomatik sistemlerle analiz edilmesi sonucu aleyhinize bir sonuç çıkmasına itiraz etme ve kanuna aykırı işleme nedeniyle zarara uğrarsanız zararın giderilmesini talep etme haklarınız vardır. Başvurularınızı uygulama içindeki "Geri Bildirim &amp; Öneri Gönder" formundan "KVKK başvurusu" yazarak iletebilirsiniz; en geç 30 gün içinde yanıtlanır. Kayıtlarınızı uygulamada düzeltebilir, "Yedek İndir" ile bir kopyasını alabilirsiniz. Ayarlar'daki "Hesabımı ve verilerimi sil" giriş bilgilerinizi, buluttaki tüm kayıtlarınızı ve bu tarayıcıdaki kopyaları kalıcı olarak siler; açık rızanızı bu yolla geri alabilirsiniz. Hesabınızı silerseniz doktorunuzun size yazdığı notlar doktorda kalır ancak kimliğinizden ayrıştırılır ("Anonim hasta"); hem siz hem doktor hesabını silerse not da kalıcı olarak silinir.</li>
 <li><strong>Tıbbi sorumluluk ve değişiklikler.</strong> VitaTakip tanı koymaz, tedavi başlatmaz ve reçete düzenlemez; nihai karar hekiminize aittir. Acil durumlarda 112'yi arayın. Bu metin güncellenebilir ve hukuki danışmanlık niteliği taşımaz.</li>
 </ol>
 <div class="flex justify-end"><button class="min-h-10 rounded-xl bg-teal-700 px-5 py-2 text-xs font-black text-white" onclick="closeKvkkInfoModal()" type="button">Kapat</button></div>

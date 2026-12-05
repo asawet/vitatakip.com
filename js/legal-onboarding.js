@@ -15,10 +15,14 @@
   function bind(root) {
     if (!root || root.dataset.bound === "1") return;
     root.dataset.bound = "1";
+    // İki ayrı kutu (KVKK Kurulu 2026/347): tıbbi sorumluluk reddi kabul edilir; aydınlatma metni için yalnız "okudum ve anladım".
     var agree = root.querySelector("#vlAgree");
+    var kvkk = root.querySelector("#vlKvkkRead");
     var btn = root.querySelector("#vlAccept");
-    var sync = function () { btn.disabled = !agree.checked; };
+    var ok = function () { return agree.checked && (!kvkk || kvkk.checked); };
+    var sync = function () { btn.disabled = !ok(); };
     agree.addEventListener("change", sync);
+    if (kvkk) kvkk.addEventListener("change", sync);
     sync(); // JS gelmeden işaretlendiyse düğme hemen açılır
 
     root.querySelector("#vlReadPolicy").addEventListener("click", function () {
@@ -26,7 +30,7 @@
     });
 
     btn.addEventListener("click", function () {
-      if (!agree.checked) return;
+      if (!ok()) return;
       try { localStorage.setItem(KEY, "true"); } catch (_) {}
       root.classList.add("vl-hide");
       setTimeout(function () {
