@@ -86,16 +86,24 @@ export async function encryptPayload(p256dh: string, authSecret: string, payload
 type Sub = { id: string; user_id: string; endpoint: string; p256dh: string; auth: string; tz: string; reminders: boolean };
 type Msg = { title: string; body: string; tag: string; url?: string };
 
+// Yalnız bilinen Web Push servisleri (veritabanı kısıtıyla aynı: 20261205110000_push_adresi_ve_yanit_silme.sql).
+// Kullanıcının seçtiği keyfi bir adrese sunucu ağından istek atılmaz.
+export const PUSH_HOST_RE = /^https:\/\/(fcm\.googleapis\.com|android\.googleapis\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com|([a-z0-9-]+\.)*notify\.windows\.com|web\.push\.apple\.com)(:443)?\//;
+const SEND_TIMEOUT_MS = 10000; // yanıt vermeyen servis ortak hatırlatma turunu bekletmesin
+
 async function sendOne(admin: any, v: Vapid, s: Sub, m: Msg, ttl: number): Promise<boolean> {
+  if (!PUSH_HOST_RE.test(s.endpoint)) { await admin.from("push_subscriptions").delete().eq("id", s.id); return false; }
   try {
     const body = await encryptPayload(s.p256dh, s.auth, enc.encode(JSON.stringify(m)));
     const r = await fetch(s.endpoint, {
       method: "POST",
       headers: { "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", "TTL": String(ttl), "Urgency": "high", "Authorization": await vapidAuth(s.endpoint, v) },
       body,
+      redirect: "manual", // push servisleri yönlendirmez; yönlendirme başka adrese istek demektir
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     });
     if (r.status === 404 || r.status === 410) { await admin.from("push_subscriptions").delete().eq("id", s.id); return false; }
-    if (!r.ok) { await admin.from("push_subscriptions").update({ fail_count: 1 }).eq("id", s.id); console.error("push", r.status, (await r.text()).slice(0, 200)); return false; }
+    if (!r.ok) { await r.body?.cancel().catch(() => {}); await admin.from("push_subscriptions").update({ fail_count: 1 }).eq("id", s.id); console.error("push", r.status); return false; }
     await admin.from("push_subscriptions").update({ last_ok_at: new Date().toISOString(), fail_count: 0 }).eq("id", s.id);
     return true;
   } catch (e) { console.error("push gönderilemedi", String(e).slice(0, 200)); return false; }

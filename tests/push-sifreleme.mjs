@@ -7,7 +7,7 @@ import fs from 'fs'; import os from 'os'; import path from 'path'; import { path
 const src = fs.readFileSync(new URL('../supabase/functions/bildirim-gonder/index.ts', import.meta.url), 'utf8')
   .replace(/^import \{ createClient \}.*$/m, 'const createClient: any = null;').replace(/^Deno\.serve\(/m, 'const __serve = (');
 const tmp = path.join(os.tmpdir(), 'vitatakip-bildirim-gonder.mts'); fs.writeFileSync(tmp, src);
-const { b64u, unb64u, newVapid, vapidAuth, encryptPayload, dueReminders } = await import(pathToFileURL(tmp).href);
+const { b64u, unb64u, newVapid, vapidAuth, encryptPayload, dueReminders, PUSH_HOST_RE } = await import(pathToFileURL(tmp).href);
 const enc = new TextEncoder(), dec = new TextDecoder();
 const results = []; const log = (n, ok, d) => { results.push(ok); console.log((ok ? 'OK   ' : 'FAIL ') + n + (d ? ' -> ' + d : '')); };
 const cat = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
@@ -92,6 +92,10 @@ const rc = m9.find(d => d.key.startsWith('recheck')), stk = m9.filter(d => d.key
 log("09:00'da bugünkü kontrol tahlili hatırlatılır; ileri tarihli olan hatırlatılmaz", rc && rc.key === 'recheck|rc1|2026-11-30' && /D vitamini, B12/.test(rc.msg.body) && !m9.some(d => d.key.includes('rc2')), JSON.stringify(rc && rc.msg));
 log('"Kutu bitmek üzere": aynı takviyenin vakitleri birlikte sayılır (7 adet / günde 2 = 3 gün); yeterli olan (40 gün) yok', stk.length === 1 && stk[0].key === 'stock|g1|2026-11-30' && /3 gün yetecek kadar kaldı \(7 adet\)/.test(stk[0].msg.body) && stk[0].msg.tag === 'vita-stock-g1', JSON.stringify(stk.map(d => d.msg.body)));
 log("Sabah turu yalnız 09:00'da (10:00'da gönderilmez)", !m10.some(d => /^(recheck|stock)/.test(d.key)), JSON.stringify(m10.map(d => d.key)));
+/* Push adresi izin listesi (veritabanı kısıtıyla aynı): bilinen servisler kabul, keyfi adres / iç ağ / benzer ad reddedilir */
+const okHosts = ["https://fcm.googleapis.com/fcm/send/abc:APA91", "https://updates.push.services.mozilla.com/wpush/v2/gAAA", "https://wns2-db5p.notify.windows.com/w/?token=BQY", "https://web.push.apple.com/QGuH"];
+const badHosts = ["https://evil.example/fcm.googleapis.com/x", "https://fcm.googleapis.com.evil.example/x", "https://169.254.169.254/latest", "https://localhost/x", "http://fcm.googleapis.com/x", "https://fcm.googleapis.com:8443/x", "https://user@fcm.googleapis.com/x"];
+log("Push adresi: bilinen servisler kabul; keyfi / iç ağ / benzer ad / http / başka port reddedilir", okHosts.every(u => PUSH_HOST_RE.test(u)) && badHosts.every(u => !PUSH_HOST_RE.test(u)), JSON.stringify({ ok: okHosts.filter(u => !PUSH_HOST_RE.test(u)), bad: badHosts.filter(u => PUSH_HOST_RE.test(u)) }));
 console.log(`ÖZET ${results.filter(Boolean).length}/${results.length}`);
 try { fs.unlinkSync(tmp); } catch (_) {}
 if (results.some(r => !r)) process.exitCode = 1;
