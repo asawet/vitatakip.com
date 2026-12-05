@@ -187,6 +187,9 @@
     if (!navigator.onLine || /Failed to fetch|NetworkError|Load failed|did not initialize|could not be loaded|timed out/i.test(msg)) {
       return { code: "network", message: "Buluta ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin." };
     }
+    // Kayıt kancası (supabase/functions/eposta-kontrol): "VT_EPOSTA:<neden>:<Türkçe ileti>"
+    var vt = /VT_EPOSTA:([a-z_]+):(.+)/.exec(msg);
+    if (vt) return { code: "email_" + vt[1], message: vt[2] };
     if (code === "invalid_credentials" || /Invalid login credentials/i.test(msg)) return { code: "invalid_credentials", message: "E-posta veya şifre hatalı." };
     if (code === "user_already_exists" || code === "email_exists" || /already registered|already exists/i.test(msg)) return { code: "user_already_exists", message: "Bu e-posta ile kayıtlı bir hesap zaten var. Giriş yapmayı deneyin." };
     if (code === "identity_mismatch") return { code: code, message: "Bu sekmedeki oturum başka bir hesapla değişti. Lütfen tekrar giriş yapın." };
@@ -197,7 +200,7 @@
     if (code === "otp_expired" || /Email link is invalid or has expired|Token has expired or is invalid/i.test(msg)) return { code: "link_expired", message: "Sıfırlama bağlantısının süresi dolmuş ya da bağlantı daha önce kullanılmış. Lütfen yeni bağlantı isteyin." };
     if (code === "email_not_confirmed") return { code: code, message: "E-posta adresiniz henüz doğrulanmamış." };
     if (code === "signup_disabled") return { code: code, message: "Yeni hesap açma şu an kapalı." };
-    if (/reserved_domain|Database error saving new user/i.test(msg)) return { code: "reserved_domain", message: "\"@hesap.vitatakip.com.tr\" adresi takma ad hesaplarına ayrılmıştır. Kendi e-posta adresinizi yazın ya da \"@\" olmadan bir takma ad seçin." };
+    if (/reserved_domain|Database error saving new user/i.test(msg)) return { code: "reserved_domain", message: "Bu adresle hesap açılamaz. Lütfen kendi e-posta adresinizi yazın." };
     if (code === "email_provider_disabled") return { code: code, message: "Bulut hesabıyla giriş şu an kapalı. Lütfen daha sonra tekrar deneyin." };
     return { code: code || "unknown", message: "İşlem tamamlanamadı. Lütfen tekrar deneyin." };
   }
@@ -207,6 +210,18 @@
   var AUTH_TIMEOUT_MS = 20000;
   function authTimeout(p) {
     return Promise.race([p, new Promise(function (_, reject) { setTimeout(function () { reject(new Error("Request timed out")); }, AUTH_TIMEOUT_MS); })]);
+  }
+
+  /* Kayıttan önce e-posta ön denetimi (supabase/functions/eposta-kontrol): geçici e-posta servisi ya da posta almayan
+     alan adıyla hesap açılmaz. Sunucu ulaşılamazsa engellemez (asıl zorunluluk Supabase Auth kancasındadır). */
+  async function emailPrecheck(c, email) {
+    try {
+      var r = await Promise.race([c.functions.invoke("eposta-kontrol", { body: { email: email } }),
+        new Promise(function (res) { setTimeout(function () { res(null); }, 6000); })]);
+      var d = r && r.data;
+      if (d && d.ok === false && d.message) return { ok: false, code: "email_" + (d.reason || "invalid"), error: String(d.message) };
+    } catch (_) { /* ağ / sunucu: engelleme */ }
+    return null;
   }
 
   /* Kayıt. kind: "username" | "email". Profil satırı veritabanı tetikleyicisiyle oluşur (full_name, username). */
@@ -231,6 +246,7 @@
       if (opts.consentAt) meta.consent_at = String(opts.consentAt);
       // Doktor hesabı: sunucu tetikleyicisi kod atar ve "onay bekliyor" başlatır (onayı yalnız yönetici verir)
       if (opts.accountType === "doctor") { meta.account_type = "doctor"; if (opts.doctorPledgeAt) meta.doctor_pledge_at = String(opts.doctorPledgeAt); }
+      if (opts.kind !== "username") { var pre = await emailPrecheck(c, email); if (pre) return pre; }
       var res = await authTimeout(c.auth.signUp({ email: email, password: password, options: { data: meta } }));
       if (res.error) return fail(res.error);
       // Supabase, var olan bir e-postayla tekrar kayıtta (onay kapalıyken) kimlikleri boş kullanıcı döndürebilir.

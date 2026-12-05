@@ -257,6 +257,13 @@ export const fakeCloudPreload = () => {
         net(); window.__calls.push(['invoke', name]);
         // sifre-kurtar: takma ad + kurtarma kodu (özet __fakeRecovery'de) + yeni şifre; 5 hatalı denemede kilit
         // yonetici-islem: hesap silme (yönetici; kendisi / başka yönetici olamaz; giriş bilgisi eşleşmeli); kayıt __audit
+        // eposta-kontrol: "*.invalid" alan adı posta almaz; mailinator geçici servis; diğerleri geçer
+        if (name === 'eposta-kontrol') {
+          const d = String(((opts && opts.body) || {}).email || '').toLowerCase().split('@')[1] || '';
+          if (/(^|\.)mailinator\.com$/.test(d)) return { data: { ok: false, reason: 'disposable', message: 'Geçici (tek kullanımlık) e-posta adresleriyle hesap açılamaz. Lütfen kendi e-posta adresinizi yazın.' }, error: null };
+          if (/\.invalid$/.test(d)) return { data: { ok: false, reason: 'no_mail', message: 'Bu e-posta adresine posta gönderilemiyor: alan adı yok ya da e-posta almıyor. Adresi kontrol edin.' }, error: null };
+          return { data: { ok: true }, error: null };
+        }
         if (name === 'yonetici-islem') {
           const b = (opts && opts.body) || {}; const me = curUid();
           const err = (code, status) => ({ data: null, error: { name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code', context: { status, json: async () => ({ error: code }) } } });

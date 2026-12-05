@@ -46,6 +46,18 @@ log('"@" olmadan yazılan değerle hesap açılmaz; kayıt isteği gönderilmez;
 const direct = await p.evaluate(() => VitaCloud.signUp({ kind: 'username', username: 'arka_kapi', fullName: 'Arka Kapı', password: 'sifre123' }));
 log('VitaCloud.signUp takma adla çağrılsa da reddeder', direct && direct.ok === false && /yalnız e-posta/.test(direct.error || ''), JSON.stringify(direct));
 
+/* 3b) Posta almayan alan adı ve geçici e-posta servisiyle hesap açılmaz (ön denetim: supabase/functions/eposta-kontrol) */
+await p.evaluate(() => { window.__calls.length = 0; });
+await register('sahte@uydurma-alan.invalid'); await submit();
+const e1 = await err();
+await register('gecici@mailinator.com'); await submit();
+const e2 = await err();
+const su = await p.evaluate(() => window.__calls.filter(c => c[0] === 'signUp').length);
+const us = await users();
+log('Posta almayan alan adı / geçici e-posta: hesap açılmaz, anlaşılır uyarı', su === 0 && !us.some(u => /invalid$|mailinator/.test(u)) && /posta gönderilemiyor/.test(e1) && /Geçici/.test(e2), JSON.stringify({ e1, e2, su }));
+const hook = await p.evaluate(() => VitaCloud.describeError({ message: 'VT_EPOSTA:no_mail:Bu e-posta adresine posta gönderilemiyor.' }));
+log('Sunucu kancasının reddi Türkçe ileti olarak gösterilir', hook.code === 'email_no_mail' && hook.message === 'Bu e-posta adresine posta gönderilemiyor.', JSON.stringify(hook));
+
 /* 4) E-postayla kayıt çalışır */
 await register('yeni.kisi@ornek.com'); await submit();
 log('E-postayla kayıt çalışır', (await users()).includes('yeni.kisi@ornek.com'), JSON.stringify(await users()));
