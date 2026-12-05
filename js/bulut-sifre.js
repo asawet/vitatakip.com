@@ -75,7 +75,7 @@
     var lead = $("resetLead");
     if (lead) lead.textContent = uname
       ? "Takma ad hesabı: kayıtta verilen kurtarma kodunuzu ve yeni şifrenizi yazın."
-      : "E-posta adresinizi ya da takma adınızı yazın. E-postayla açılan hesaplara sıfırlama bağlantısı gönderilir.";
+      : "E-posta adresinizi yazın; size bir şifre sıfırlama bağlantısı gönderilir.";
     var btn = $("resetSubmitBtn");
     if (btn && !busy) btn.innerHTML = uname ? "<span>Şifreyi sıfırla</span>" : "<span>Sıfırlama bağlantısı gönder</span>";
   }
@@ -121,7 +121,7 @@
     if (busy || !window.VitaCloud) return;
     click(); msg("");
     var idv = (($("resetIdentifier") || {}).value || "").trim();
-    if (!idv) { msg("Lütfen e-posta adresinizi veya takma adınızı girin.", true); return; }
+    if (!idv) { msg("Lütfen e-posta adresinizi girin.", true); return; }
     if (!navigator.onLine) { msg("İnternet bağlantısı yok. Şifre sıfırlama için bağlantı gerekir.", true); return; }
     if (!isUsername(idv)) {
       // Takma ad hesabının sistem adresi yazıldıysa takma ad akışı kullanılmalı

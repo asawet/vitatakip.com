@@ -33,7 +33,7 @@ await p.evaluate(() => { window.__VITA_NO_ALIAS_SIGNUP = true; });
 await open('register');
 const ph = await p.evaluate(() => [cloudInputIdentifier.placeholder, document.getElementById('cloudIdentifierLabel').textContent]);
 const loginPh = await (async () => { await open('login'); return p.evaluate(() => cloudInputIdentifier.placeholder); })();
-log('Kayıtta kutu "E-posta adresiniz"; girişte "E-posta veya takma ad" (eski hesaplar için)', ph[0] === 'E-posta adresiniz' && ph[1] === 'E-posta adresiniz' && loginPh === 'E-posta veya takma ad', JSON.stringify({ ph, loginPh }));
+log('Kayıtta kutu "E-posta adresiniz"; girişte de (takma adla giriş eski hesaplarda yine çalışır)', ph[0] === 'E-posta adresiniz' && ph[1] === 'E-posta adresiniz' && loginPh === 'E-posta adresiniz', JSON.stringify({ ph, loginPh }));
 
 /* 2) Takma adla kayıt denemesi: hesap açılmaz, sunucuya istek gitmez */
 const before = await users();

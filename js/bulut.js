@@ -187,8 +187,8 @@
     if (!navigator.onLine || /Failed to fetch|NetworkError|Load failed|did not initialize|could not be loaded|timed out/i.test(msg)) {
       return { code: "network", message: "Buluta ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin." };
     }
-    if (code === "invalid_credentials" || /Invalid login credentials/i.test(msg)) return { code: "invalid_credentials", message: "Takma ad / e-posta veya şifre hatalı." };
-    if (code === "user_already_exists" || code === "email_exists" || /already registered|already exists/i.test(msg)) return { code: "user_already_exists", message: "Bu takma ad veya e-posta ile kayıtlı bir hesap zaten var. Giriş yapmayı deneyin." };
+    if (code === "invalid_credentials" || /Invalid login credentials/i.test(msg)) return { code: "invalid_credentials", message: "E-posta veya şifre hatalı." };
+    if (code === "user_already_exists" || code === "email_exists" || /already registered|already exists/i.test(msg)) return { code: "user_already_exists", message: "Bu e-posta ile kayıtlı bir hesap zaten var. Giriş yapmayı deneyin." };
     if (code === "identity_mismatch") return { code: code, message: "Bu sekmedeki oturum başka bir hesapla değişti. Lütfen tekrar giriş yapın." };
     if (code === "same_password" || /different from the old password/i.test(msg)) return { code: "same_password", message: "Yeni şifre eski şifrenizle aynı olamaz." };
     if (code === "weak_password" || /Password should be/i.test(msg)) return { code: "weak_password", message: "Şifre çok zayıf. En az " + MIN_PASSWORD + " karakter, harf ve rakam kullanın." };
@@ -274,7 +274,7 @@
   async function signIn(identifier, password) {
     var email;
     try { email = identifierToEmail(identifier); }
-    catch (e) { return { ok: false, code: "identifier", error: "Takma adınızı veya e-posta adresinizi kontrol edin." }; }
+    catch (e) { return { ok: false, code: "identifier", error: "E-posta adresinizi kontrol edin." }; }
     var wait = guardWait(email);
     if (wait) return { ok: false, code: "locked", retryAfter: wait, error: "Çok fazla hatalı deneme yapıldı. Güvenliğiniz için " + waitText(wait) + " sonra tekrar deneyin. Şifrenizi unuttuysanız \"Şifremi unuttum\"u kullanın." };
     try {

@@ -68,7 +68,7 @@
     if (toggle) { toggle.textContent = reg ? "Zaten hesabım var · Giriş yap" : "Hesap oluştur"; toggle.setAttribute("data-cloud-mode", reg ? "login" : "register"); }
     show($("cloudForgotBtn"), !reg);
     var idInput = $("cloudInputIdentifier"), idLabel = $("cloudIdentifierLabel");
-    var idText = reg && !aliasOk() ? "E-posta adresiniz" : "E-posta veya takma ad";
+    var idText = "E-posta adresiniz"; // takma adla giriş eski hesaplar için sessizce çalışır
     if (idInput) idInput.placeholder = idText;
     if (idLabel) idLabel.textContent = idText;
     if (reg && !aliasOk()) kind = "email";
@@ -157,7 +157,7 @@
     var remember = Boolean($("cloudRememberMeCheckbox") && $("cloudRememberMeCheckbox").checked);
     setMessage("");
 
-    if (!identifier) { setMessage(mode === "register" ? (kind === "username" ? "Lütfen bir takma ad girin." : "Lütfen e-posta adresinizi girin.") : "Lütfen e-posta adresinizi veya takma adınızı girin.", true, true); if (idInput) idInput.focus(); return false; }
+    if (!identifier) { setMessage(mode === "register" ? (kind === "username" ? "Lütfen bir takma ad girin." : "Lütfen e-posta adresinizi girin.") : "Lütfen e-posta adresinizi girin.", true, true); if (idInput) idInput.focus(); return false; }
     if (mode === "register") {
       kind = kindOf(identifier);
       var fullName = ($("cloudInputFullName") ? $("cloudInputFullName").value : "").trim().replace(/\s+/g, " ");

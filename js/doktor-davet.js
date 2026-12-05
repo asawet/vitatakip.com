@@ -12,8 +12,8 @@
   var REASONS = {
     not_verified: "Hesabınız onaylandıktan sonra hasta davet edebilirsiniz.",
     not_doctor: "Bu işlem yalnız doktor hesapları içindir.",
-    bad_identifier: "Hastanın takma adını (ör. ayse_k) ya da e-posta adresini doğru yazın.",
-    not_found: "Bu takma ad / e-postayla bir hasta hesabı bulunamadı. Hastanızdan bilgisini kontrol etmesini isteyin.",
+    bad_identifier: "Hastanın e-posta adresini doğru yazın (ör. ayse@ornek.com).",
+    not_found: "Bu e-postayla bir hasta hesabı bulunamadı. Hastanızdan bilgisini kontrol etmesini isteyin.",
     self: "Kendinize istek gönderemezsiniz.",
     already_linked: "Bu hasta size zaten erişim izni vermiş; Hastalarım listesinde.",
     already_pending: "Bu hastaya gönderilmiş, yanıt bekleyen bir isteğiniz var.",
@@ -81,7 +81,7 @@
     if (busy || !verifiedDoctor()) return;
     var input = $("vdpInviteInput");
     var ident = (input && input.value || "").trim();
-    if (!ident) { msg("Hastanın takma adını ya da e-posta adresini yazın.", "error"); return; }
+    if (!ident) { msg("Hastanın e-posta adresini yazın.", "error"); return; }
     if (!navigator.onLine) { msg("İnternet bağlantısı gerekli.", "error"); return; }
     busy = true; var btn = $("vdpInviteBtn"); if (btn) btn.disabled = true;
     try {

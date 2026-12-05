@@ -56,7 +56,7 @@ const toMode = async m => { if ((await p.evaluate(() => cloudModeToggle.getAttri
 const s1 = { cloud: await vis('authCloudCard'), local: await vis('authLocalMethodCard'), note: await vis('authCloudDataNotice'), localNote: await vis('authLocalDataNotice'), sub: await p.evaluate(() => authSubtitle.textContent), label: await p.evaluate(() => cloudIdentifierLabel.textContent) };
 s1.tabs = await p.evaluate(() => [...document.querySelectorAll('#authCloudCard [role=tab]')].map(t => t.textContent.trim() + ':' + t.getAttribute('aria-selected')).join(','));
 s1.links = (await vis('cloudForgotBtn')) && (await vis('cloudModeToggle')) && (await p.evaluate(() => cloudModeToggle.textContent.trim()));
-log('Yeni cihazda bulut paneli: üstte Hasta | Doktor sekmeleri, "Hasta girişi", tek kutu, altta Şifremi unuttum / Hesap oluştur', s1.cloud && !s1.local && s1.note && !s1.localNote && s1.sub === 'Hasta girişi' && s1.label === 'E-posta veya takma ad' && s1.tabs === 'Hasta:true,Doktor:false' && s1.links === 'Hesap oluştur', JSON.stringify(s1));
+log('Yeni cihazda bulut paneli: üstte Hasta | Doktor sekmeleri, "Hasta girişi", tek kutu, altta Şifremi unuttum / Hesap oluştur', s1.cloud && !s1.local && s1.note && !s1.localNote && s1.sub === 'Hasta girişi' && s1.label === 'E-posta adresiniz' && s1.tabs === 'Hasta:true,Doktor:false' && s1.links === 'Hesap oluştur', JSON.stringify(s1));
 const s1h = { warn: await vis('cloudUsernameWarning'), consent: await vis('cloudConsentRow'), name: await vis('cloudFullNameField'), confirm: await vis('cloudConfirmField'), hint: await vis('cloudIdentifierHint'), err: await vis('cloudErrorMsg') };
 log('Girişte kayıt alanları gerçekten gizli (uyarı, açık rıza, ad, şifre tekrar)', Object.values(s1h).every(v => v === false), JSON.stringify(s1h));
 
@@ -121,7 +121,7 @@ await fill('cloudInputIdentifier', 'AYSE_BULUT'); await fill('cloudInputPassword
 const e7 = await msg();
 await fill('cloudInputPassword', 'sifre1234'); await p.evaluate(() => { cloudRememberMeCheckbox.checked = true; }); await submit(); await sleep(400);
 const s7 = await p.evaluate(() => ({ uid: activeUserId, name: state.user && state.user.name, tokLocal: localStorage.getItem('vitatakip-bulut-oturum') !== null, tokSession: sessionStorage.getItem('vitatakip-bulut-oturum') !== null, active: localStorage.getItem('vitatakip_active_session_id') }));
-log('Yanlış şifre → "Takma ad / e-posta veya şifre hatalı."', e7 === 'Takma ad / e-posta veya şifre hatalı.', e7);
+log('Yanlış şifre → "E-posta veya şifre hatalı."', e7 === 'E-posta veya şifre hatalı.', e7);
 log('Büyük harfli takma adla giriş: aynı hesap, veriler (ad) cihazdan yüklenir', s7.uid === uid && s7.name === 'Ayşe Bulut', JSON.stringify(s7));
 // Oturum sekme başınadır (sessionStorage); "Beni hatırla" açıkken ayrıca kalıcı kopya tutulur (js/bulut.js authStorage, tests/coklu-sekme.mjs)
 log('"Beni hatırla" açık: oturum bu sekmede + kalıcı kopya', s7.tokLocal && s7.tokSession && s7.active === uid, JSON.stringify(s7));

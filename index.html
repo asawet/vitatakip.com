@@ -54,12 +54,12 @@
 <!-- Font Awesome 6 CDN -->
 <link rel="preload" href="./vendor/fontawesome/webfonts/fa-solid-900.woff2" as="font" type="font/woff2" crossorigin=""/><!-- Ö12: giriş ekranında simgeler kare görünmesin (yazı tipi tanımı js/lazy-icon-fonts.js ile gelir) -->
 <!-- build:css -->
-<link rel="stylesheet" href="./css/app.css?v=a94604e125">
-<script defer src="./js/app.0.js?v=a94604e125"></script>
-<script defer src="./js/app.1.js?v=a94604e125"></script>
-<script defer src="./js/app.2.js?v=a94604e125"></script>
-<script defer src="./js/app.3.js?v=a94604e125"></script>
-<script defer src="./js/app.4.js?v=a94604e125"></script>
+<link rel="stylesheet" href="./css/app.css?v=7b601f7e94">
+<script defer src="./js/app.0.js?v=7b601f7e94"></script>
+<script defer src="./js/app.1.js?v=7b601f7e94"></script>
+<script defer src="./js/app.2.js?v=7b601f7e94"></script>
+<script defer src="./js/app.3.js?v=7b601f7e94"></script>
+<script defer src="./js/app.4.js?v=7b601f7e94"></script>
 <!-- /build:css -->
 <!-- Chart.js loads only if a trend chart is needed. -->
 <!-- PDF.js loads only when a user selects a PDF for analysis. -->
@@ -1869,11 +1869,11 @@ Bu belge, hastanın VitaTakip sistemine beyan ettiği demografik veriler, seçil
 <p class="vdp-hint" id="vdpListHint">Hastanız <strong>Rapor &gt; Doktorum</strong> bölümünden size izin verdiğinde ya da davetinizi kabul ettiğinde burada görünür. Liste 30 saniyede bir yenilenir.</p>
 <div class="hidden vdp-invite" id="vdpInviteBox">
 <form class="vdp-invite-form" id="vdpInviteForm" novalidate="">
-<label class="sr-only" for="vdpInviteInput">Davet edilecek hastanın takma adı veya e-postası</label>
-<input autocapitalize="none" autocomplete="off" id="vdpInviteInput" maxlength="254" placeholder="Takma ad veya e-posta" spellcheck="false" type="text"/>
+<label class="sr-only" for="vdpInviteInput">Davet edilecek hastanın e-posta adresi</label>
+<input autocapitalize="none" autocomplete="off" id="vdpInviteInput" maxlength="254" placeholder="Hastanın e-posta adresi" spellcheck="false" type="text"/>
 <button id="vdpInviteBtn" type="submit"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Davet et</button>
 </form>
-<p class="vdp-muted"><strong>Hasta davet et:</strong> hastanın takma adını ya da e-postasını yazın. Hasta kabul edene kadar hiçbir kaydını göremezsiniz.</p>
+<p class="vdp-muted"><strong>Hasta davet et:</strong> hastanın e-posta adresini yazın. Hasta kabul edene kadar hiçbir kaydını göremezsiniz.</p>
 <div class="hidden vdp-msg" data-tone="info" id="vdpInviteMsg" role="status" aria-live="polite"></div>
 <details class="vdp-requests" id="vdpRequestsDetails">
 <summary>Gönderilen istekler <span class="vdp-req-count" id="vdpRequestCount">0</span></summary>
@@ -2899,10 +2899,10 @@ HL7 FHIR
 </div>
 </div>
 <div class="vta-field">
-<label class="sr-only" for="cloudInputIdentifier" id="cloudIdentifierLabel">E-posta veya takma ad</label>
+<label class="sr-only" for="cloudInputIdentifier" id="cloudIdentifierLabel">E-posta adresiniz</label>
 <div class="vta-input">
 <i class="fa-solid fa-at vta-ico" aria-hidden="true" id="cloudIdentifierIcon"></i>
-<input aria-describedby="cloudIdentifierHint cloudErrorMsg" autocapitalize="none" autocomplete="username" id="cloudInputIdentifier" maxlength="254" placeholder="E-posta veya takma ad" spellcheck="false" type="text"/>
+<input aria-describedby="cloudIdentifierHint cloudErrorMsg" autocapitalize="none" autocomplete="username" id="cloudInputIdentifier" maxlength="254" placeholder="E-posta adresiniz" spellcheck="false" type="text"/>
 </div>
 <p class="hidden vta-hint" id="cloudIdentifierHint">Takma ad: 3-20 karakter, küçük harf, rakam ve alt çizgi (_). E-postayla açmak için e-posta adresinizi yazın.</p>
 </div>
@@ -2923,7 +2923,7 @@ HL7 FHIR
 </div>
 </div>
 <p class="hidden vta-warn" id="cloudUsernameWarning" role="note"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> <span>Takma adla açılan hesapta e-posta yoktur. Kayıttan sonra size bir <strong>kurtarma kodu</strong> verilecek; şifrenizi unutursanız hesabınıza yalnız bu kodla dönebilirsiniz.</span></p>
-<p class="hidden vta-warn vta-info" id="cloudDoctorInfo" role="note"><i class="fa-solid fa-user-doctor" aria-hidden="true"></i> <span>Doktor hesabı <strong>onay bekliyor</strong> olarak açılır ve size bir doktor kodu verilir (ör. DR-4829). Hastalar kodunuzla size erişim izni verebilmesi için hesabınızın VitaTakip yöneticisince onaylanması gerekir. Onaylandıktan sonra <strong>adınız ve doktor kodunuz</strong> hastaların uygulamadaki onaylı doktor listesinde görünür; hastalarınızı takma adı ya da e-postasıyla davet edebilirsiniz.</span></p>
+<p class="hidden vta-warn vta-info" id="cloudDoctorInfo" role="note"><i class="fa-solid fa-user-doctor" aria-hidden="true"></i> <span>Doktor hesabı <strong>onay bekliyor</strong> olarak açılır ve size bir doktor kodu verilir (ör. DR-4829). Hastalar kodunuzla size erişim izni verebilmesi için hesabınızın VitaTakip yöneticisince onaylanması gerekir. Onaylandıktan sonra <strong>adınız ve doktor kodunuz</strong> hastaların uygulamadaki onaylı doktor listesinde görünür; hastalarınızı e-posta adresleriyle davet edebilirsiniz.</span></p>
 <label class="hidden vta-check" id="cloudDoctorConsentRow"><input id="cloudDoctorConsentCheckbox" type="checkbox"/> <span>Hekim taahhüdü: hasta verilerini yalnızca hastanın verdiği izinle ve takip/tedavi amacıyla görüntüleyeceğimi, başkasıyla paylaşmayacağımı ve hastanın izni istediği an geri alabileceğini kabul ediyorum. <button onclick="openKvkkInfoModal()" type="button">Gizlilik metni</button></span></label>
 <label class="hidden vta-check" id="cloudConsentRow"><input id="cloudConsentCheckbox" type="checkbox"/> <span>Sağlık verilerimin (takviye, ilaç, tahlil, belirti kayıtlarım) hesabımla eşitlenmek üzere VitaTakip bulut veritabanında (Supabase, Frankfurt / AB) saklanmasına <strong>açık rıza</strong> veriyorum. Verilerime yalnızca ben ve izin verdiğim doktor erişebilir. <button onclick="openKvkkInfoModal()" type="button">Gizlilik metni</button></span></label>
 <label class="vta-check vta-remember"><input id="cloudRememberMeCheckbox" type="checkbox"/> <span>Beni hatırla <small>(Her sekme kendi oturumunu kullanır; işaretlerseniz yeni sekmeler de bu hesapla açılır.)</small></span></label>
@@ -2942,12 +2942,12 @@ HL7 FHIR
 <div class="hidden" id="authResetCard">
 <button class="vta-link vta-back" id="resetBackBtn" type="button"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Girişe dön</button>
 <form id="resetRequestForm" novalidate="">
-<p class="vta-lead" id="resetLead">E-posta adresinizi ya da takma adınızı yazın. E-postayla açılan hesaplara sıfırlama bağlantısı gönderilir.</p>
+<p class="vta-lead" id="resetLead">E-posta adresinizi yazın; size bir şifre sıfırlama bağlantısı gönderilir.</p>
 <div class="vta-field">
-<label class="sr-only" for="resetIdentifier">E-posta veya takma ad</label>
+<label class="sr-only" for="resetIdentifier">E-posta adresiniz</label>
 <div class="vta-input">
 <i class="fa-solid fa-at vta-ico" aria-hidden="true"></i>
-<input aria-describedby="resetErrorMsg" autocapitalize="none" autocomplete="username" id="resetIdentifier" maxlength="254" placeholder="E-posta veya takma ad" spellcheck="false" type="text"/>
+<input aria-describedby="resetErrorMsg" autocapitalize="none" autocomplete="username" id="resetIdentifier" maxlength="254" placeholder="E-posta adresiniz" spellcheck="false" type="text"/>
 </div>
 </div>
 <div class="hidden" id="resetCodeFields">
