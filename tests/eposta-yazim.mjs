@@ -55,7 +55,7 @@ await logout();
 
 /* 5) Sistem adresi kendi e-posta olarak yazılamaz */
 await register('baskasi@hesap.vitatakip.com.tr'); await submit();
-log('"@hesap.vitatakip.com.tr" e-posta olarak reddedilir (takma ad ayrılmış)', !(await users()).includes('baskasi@hesap.vitatakip.com.tr') && /takma ad hesaplarına ayrılmıştır/.test(await err()), await err());
+log('"@hesap.vitatakip.com.tr" e-posta olarak reddedilir (takma ad ayrılmış)', !(await users()).includes('baskasi@hesap.vitatakip.com.tr') && /adresi kullanılamaz/.test(await err()), await err());
 await p.evaluate(() => { try { closeAuthModal(); } catch (e) {} });
 
 /* 6) Şifre sıfırlama: yazım uyarısı gönderimi durdurur; "düzelt" sonrası gönderilir */

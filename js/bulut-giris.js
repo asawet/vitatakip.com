@@ -19,6 +19,9 @@
   function lsGet(k) { try { return typeof safeLocalStorageGetItem === "function" ? safeLocalStorageGetItem(k) : localStorage.getItem(k); } catch (_) { return null; } }
   function lsSet(k, v) { try { if (typeof safeLocalStorageSetItem === "function") safeLocalStorageSetItem(k, v); else localStorage.setItem(k, v); } catch (_) {} }
   function lsDel(k) { try { if (typeof safeLocalStorageRemoveItem === "function") safeLocalStorageRemoveItem(k); else localStorage.removeItem(k); } catch (_) {} }
+  /* Yeni kayıt yalnız e-postayla (js/bulut.js aliasSignupAllowed); takma adla giriş eski hesaplar için sürer. */
+  function aliasOk() { return Boolean(window.VitaCloud && VitaCloud.aliasSignupAllowed && VitaCloud.aliasSignupAllowed()); }
+  function kindOf(v) { return String(v || "").indexOf("@") !== -1 || !aliasOk() ? "email" : "username"; }
   function localAccountCount() {
     try { return (typeof getUsersDb === "function" ? getUsersDb() : []).filter(function (u) { return u && u.id !== "usr_guest_local"; }).length; }
     catch (_) { return 0; }
@@ -64,6 +67,11 @@
     var toggle = $("cloudModeToggle");
     if (toggle) { toggle.textContent = reg ? "Zaten hesabım var · Giriş yap" : "Hesap oluştur"; toggle.setAttribute("data-cloud-mode", reg ? "login" : "register"); }
     show($("cloudForgotBtn"), !reg);
+    var idInput = $("cloudInputIdentifier"), idLabel = $("cloudIdentifierLabel");
+    var idText = reg && !aliasOk() ? "E-posta adresiniz" : "E-posta veya takma ad";
+    if (idInput) idInput.placeholder = idText;
+    if (idLabel) idLabel.textContent = idText;
+    if (reg && !aliasOk()) kind = "email";
     setAcct(acct);
     setKind(kind);
     setMessage("");
@@ -97,7 +105,7 @@
   }
   function syncKindFromInput() {
     var input = $("cloudInputIdentifier"); if (!input || mode !== "register") return;
-    setKind(input.value.indexOf("@") !== -1 ? "email" : "username");
+    setKind(kindOf(input.value));
   }
 
   function setMessage(text, isError, focus) {
@@ -151,13 +159,13 @@
 
     if (!identifier) { setMessage(mode === "register" ? (kind === "username" ? "Lütfen bir takma ad girin." : "Lütfen e-posta adresinizi girin.") : "Lütfen e-posta adresinizi veya takma adınızı girin.", true, true); if (idInput) idInput.focus(); return false; }
     if (mode === "register") {
-      kind = identifier.indexOf("@") !== -1 ? "email" : "username";
+      kind = kindOf(identifier);
       var fullName = ($("cloudInputFullName") ? $("cloudInputFullName").value : "").trim().replace(/\s+/g, " ");
       if (fullName.length < 2) { setMessage("Lütfen adınızı en az 2 karakterle girin.", true, true); if ($("cloudInputFullName")) $("cloudInputFullName").focus(); return false; }
       // Biçim denetimi alan sırasıyla (ad → e-posta/takma ad → şifre → tekrar → onay): "bad@" gibi eksik adres şifre
       // uyarısından ÖNCE yakalanır; böylece hangi alanlar hatalı olursa olsun en üstteki hatalı alan gösterilir.
       if (kind === "email" && VitaCloud.isValidEmail && !VitaCloud.isValidEmail(identifier)) { setMessage("Geçerli bir e-posta adresi girin (ör. ad@ornek.com).", true, true); if (idInput) idInput.focus(); return false; }
-      if (kind === "email" && VitaCloud.isReservedEmail && VitaCloud.isReservedEmail(identifier)) { setMessage("\"@hesap.vitatakip.com.tr\" adresi takma ad hesaplarına ayrılmıştır. Kendi e-posta adresinizi yazın ya da \"@\" olmadan bir takma ad seçin.", true, true); if (idInput) idInput.focus(); return false; }
+      if (kind === "email" && VitaCloud.isReservedEmail && VitaCloud.isReservedEmail(identifier)) { setMessage("\"@hesap.vitatakip.com.tr\" adresi kullanılamaz. Lütfen kendi e-posta adresinizi yazın.", true, true); if (idInput) idInput.focus(); return false; }
       // Yazım hatası şüphesi (ör. gamil.com): kullanıcı "düzelt" ya da "adresim doğru" demeden hesap açılmaz
       if (kind === "email" && window.VitaEmailTypo && VitaEmailTypo.gate(idInput)) { setMessage("E-posta adresinizi kontrol edin; yanlış yazılan adrese şifre sıfırlama e-postası ulaşmaz.", true, false); return false; }
       if (kind === "username" && !VitaCloud.isValidUsername(identifier)) { setMessage("Takma ad 3-20 karakter olmalı; yalnız küçük harf, rakam ve alt çizgi (_) kullanın. Türkçe karakter kullanmayın.", true, true); if (idInput) idInput.focus(); return false; }
@@ -185,7 +193,7 @@
       if (res && res.code === "locked" && res.retryAfter) lockButton(res.retryAfter);
       return false;
     }
-    if (!res.session) { setMode("login"); setMessage("Hesap oluşturuldu ancak oturum açılamadı. Lütfen giriş yapın.", false); return false; } // setMode mesajı temizler: önce mod
+    if (!res.session) { setMode("login"); setMessage(kind === "email" ? "Hesabınız oluşturuldu. E-posta adresinize bir onay bağlantısı gönderdik; bağlantıya dokunduktan sonra buradan giriş yapın." : "Hesap oluşturuldu ancak oturum açılamadı. Lütfen giriş yapın.", false); return false; } // setMode mesajı temizler: önce mod
     if (pwInput) pwInput.value = "";
     if ($("cloudInputPasswordConfirm")) $("cloudInputPasswordConfirm").value = "";
     lsSet(PANEL_KEY, "cloud");

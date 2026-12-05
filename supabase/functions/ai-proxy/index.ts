@@ -92,7 +92,7 @@ Deno.serve(async (req: Request) => {
 
   const envModels = (Deno.env.get("AI_MODELS") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   const models = envModels.length ? envModels : DEFAULT_MODELS;
-  let lastStatus = 0;
+  let lastStatus = 0, answered = false; // Google 200 döndüyse (boş metin olsa da) hak kullanılmış sayılır
   for (const model of models) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), PER_MODEL_TIMEOUT_MS);
@@ -102,6 +102,7 @@ Deno.serve(async (req: Request) => {
       });
       lastStatus = r.status;
       if (r.ok) {
+        answered = true;
         const data = await r.json();
         const parts = data?.candidates?.[0]?.content?.parts;
         const text = Array.isArray(parts) ? parts.map((p: any) => p.text || "").join("").trim() : "";
@@ -115,7 +116,7 @@ Deno.serve(async (req: Request) => {
       lastStatus = 504; // zaman aşımı / ağ
     } finally { clearTimeout(timer); }
   }
-  await admin.rpc("ai_quota_refund", { p_user: user.id });
+  if (!answered) await admin.rpc("ai_quota_refund", { p_user: user.id });
   console.error("ai-proxy: hiçbir model yanıt vermedi", lastStatus);
   return json({ error: lastStatus === 429 ? "upstream_quota" : "upstream_failed", status: lastStatus }, 503, origin);
 });

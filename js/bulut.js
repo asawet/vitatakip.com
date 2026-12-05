@@ -145,6 +145,12 @@
   function isUsernameAccount(email) { return /@hesap\.vitatakip\.com\.tr$/i.test(String(email || "")); }
   /* Kullanıcının kendi e-postası olarak "@hesap.vitatakip.com.tr" yazılamaz: bu alan adı takma ad hesaplarına ayrılmıştır
      (sunucu da reddeder: supabase/migrations/20261129170000_ayrilmis_alan_adi.sql). */
+  /* Yeni hesaplar yalnız gerçek e-postayla açılır (2026-12-05). Takma adla açılmış eski hesaplar (sunum hesapları)
+     girişte ve kurtarma koduyla çalışmaya devam eder; yeni takma ad kaydını sunucu da reddeder (handle_new_user).
+     Yalnız yerel testlerde (localhost, sahte bulut) eski kayıt yolu açıktır; __VITA_NO_ALIAS_SIGNUP onu da kapatır. */
+  function aliasSignupAllowed() {
+    try { return !window.__VITA_NO_ALIAS_SIGNUP && /^(localhost|127.0.0.1)$/.test(location.hostname); } catch (_) { return false; }
+  }
   function isReservedEmail(input) { var s = String(input || "").trim(); return s.indexOf("@") !== -1 && isUsernameAccount(s); }
 
   /* E-posta yazım denetimi: "gamil.com", "hotmial.com", "gmail.con" gibi yaygın hatalarda doğru alan adını önerir.
@@ -212,6 +218,7 @@
     if (password.length < MIN_PASSWORD) return { ok: false, code: "weak_password", error: "Şifre en az " + MIN_PASSWORD + " karakter olmalıdır." };
     var email, username = null;
     try {
+      if (opts.kind === "username" && !aliasSignupAllowed()) return { ok: false, code: "identifier", error: "Yeni hesaplar yalnız e-posta adresiyle açılır. Lütfen e-posta adresinizi girin." };
       if (opts.kind === "username") { username = normalizeUsername(opts.username); email = usernameToEmail(username); }
       else email = identifierToEmail(opts.email);
     } catch (e) {
@@ -530,6 +537,7 @@
     signUp: signUp,
     emailTypoSuggestion: emailTypoSuggestion,
     isReservedEmail: isReservedEmail,
+    aliasSignupAllowed: aliasSignupAllowed,
     signIn: signIn,
     signOut: signOut,
     deleteAccount: deleteAccount,
