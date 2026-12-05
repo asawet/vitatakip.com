@@ -394,7 +394,11 @@
     /* ---------- Kademeli barkod arama (her iki modül) ---------- */
     async function lookupVitaBarcode(mode, rawBarcode, options = {}) {
       mode = vitaProductMode(mode);
-      const key = vitaBarcodeKey(rawBarcode);
+      // Çağıranlar çoğu zaman baştaki sıfırları atılmış anahtarı verir (vitaBarcodeKey("033984017740") = "33984017740", 11 hane);
+      // bu uzunluk tek başına geçersiz sayılıp başı 0 olan UPC-A barkodlar (Solgar, Nature's Bounty…) hiç aranmıyordu
+      // (video incelemesi 2026-12-05). 7–12 haneli rakam dizisi sıfırla 13 haneye tamamlanıp yeniden denenir.
+      const rawText = String(rawBarcode || "").trim();
+      const key = vitaBarcodeKey(rawBarcode) || (/^\d{7,12}$/.test(rawText) ? vitaBarcodeKey(rawText.padStart(13, "0")) : "");
       if (!key) return { found: false, invalid: true, steps: [] };
       const steps = [];
       // İlaçta TİTCK listesi baştan yüklenir: önbellekten/katalogdan bulunan ilaç da ATC kodunu (ilaç sınıfı) buradan alır

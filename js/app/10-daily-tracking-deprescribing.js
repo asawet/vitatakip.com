@@ -798,7 +798,10 @@
       if (formInput && item.form) formInput.value = item.form;
       if (doseInput && item.dozaj) doseInput.value = item.dozaj;
 
-      const kutuAdedi = Number(item.kutuAdedi) > 0 ? Math.round(Number(item.kutuAdedi)) : 30;
+      // Kutu bilgisi yoksa birimin olağan miktarı (damla 400, sprey 150, mL 250…; js/takviye-sayfa.js UNIT_INFO ile aynı) —
+      // eskiden her birimde 30 yazılıyordu: 20 mL damla şişesi "30 damla" görünüyordu (video incelemesi 2026-12-05).
+      const unitDefaultBox = { "damla": 400, "puf": 150, "mL": 250 }[guessVitaDoseUnit(item.form || "")] || 30;
+      const kutuAdedi = Number(item.kutuAdedi) > 0 ? Math.round(Number(item.kutuAdedi)) : unitDefaultBox;
       const gunlukDoz = Number(item.gunlukDoz) > 0 ? Math.round(Number(item.gunlukDoz)) : 1;
       if (boxCountInput) boxCountInput.value = String(kutuAdedi);
       if (remCountInput) remCountInput.value = String(kutuAdedi);
@@ -975,7 +978,10 @@
         verifyHint ? "warning" : "success"
       );
       if (window.SoundEffects) SoundEffects.playSuccess();
-      showToast(`Ürün tanındı: ${item.urunAdi}`, `Kaynak: ${sourceLabel}. Bilgiler forma aktarıldı.`, verifyHint ? "info" : "success");
+      // Yeşil bant ekrandaysa aynı bilgiyi tekrarlayan alttaki büyük bildirim gösterilmez (formu örtüyordu); bant görünmüyorsa gösterilir.
+      const band = document.getElementById("addSupBarcodeFeedbackBox"), r = band && band.getBoundingClientRect();
+      const bandVisible = !!(r && r.height && r.bottom > 0 && r.top < window.innerHeight);
+      if (!bandVisible) showToast(`Ürün tanındı: ${item.urunAdi}`, `Kaynak: ${sourceLabel}. Bilgiler forma aktarıldı.`, verifyHint ? "info" : "success");
     }
 
     async function triggerGeminiBoxScan() {

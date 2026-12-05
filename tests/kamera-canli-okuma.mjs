@@ -104,7 +104,8 @@ log('Karekod (DataMatrix) tek okumada kabul edilir', dbl.b.length >= 1, JSON.str
 
 /* 2. cihaz videosundan (2026-11-29): önek metni, ürün barkodu olmayan karekod, krem formu */
 const v2 = await p.evaluate(async () => {
-  const g = guessVitaManufacturer('supplement', '8683735224013');
+  // Katalogda OLMAYAN 868 öneki (8683735224013 artık eczane listesindeki Erbatab D3K2 — o önekte üretici tahmini "Erbatab" olur)
+  const g = guessVitaManufacturer('supplement', '8689990224016');
   const url = vitaNotProductCodeHint('https://www.ornekmarka.com.tr/urun'), gs1 = vitaNotProductCodeHint('0108699569350040172801311021A5'), ean = vitaNotProductCodeHint('8699569350041');
   openAddMedicationModal(); await lookupAddMedBarcode('8699569350040'); await new Promise(r => setTimeout(r, 400));
   return { g: g && g.text, url, gs1, ean, name: addMedName.value, form: document.getElementById('addMedForm').value, unit: document.getElementById('addMedUnit').value, chip: !!document.querySelector('#vamForms [data-medform="Krem"].is-on') };

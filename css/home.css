@@ -384,6 +384,9 @@
 .vsp-lbl small{font-weight:600;color:#64748b}
 .vsp-field input:not([type=checkbox]),.vsp-field select{width:100%;box-sizing:border-box;height:44px;padding:0 12px;border:1.5px solid #e2e8f0;border-radius:12px;background:#f8fafc;font-size:16px;color:#0f172a}
 .vsp-field input:focus,.vsp-field select:focus{outline:none;border-color:#14b8a6;background:#fff;box-shadow:0 0 0 3px rgba(20,184,166,.14)}
+/* Ürün adı (Takviye Ekle): uzun eczane adları kesilmesin diye satır kaydıran kutu; destekleyen tarayıcıda içeriğe göre büyür (field-sizing), diğerlerinde 2 satır. */
+.vsp-field textarea.vsp-name{width:100%;box-sizing:border-box;min-height:44px;max-height:120px;padding:10px 12px;border:1.5px solid #e2e8f0;border-radius:12px;background:#f8fafc;font-size:16px;line-height:1.35;color:inherit;font-family:inherit;resize:none;field-sizing:content;overflow-wrap:anywhere}
+.vsp-field textarea.vsp-name:focus{outline:none;border-color:#14b8a6;background:#fff;box-shadow:0 0 0 3px rgba(20,184,166,.14)}
 .vsp-grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .vsp-step{display:flex;align-items:stretch;height:44px;border:1.5px solid #e2e8f0;border-radius:12px;background:#f8fafc;overflow:hidden}
 .vsp-step input{flex:1;min-width:0;border:0 !important;background:transparent !important;text-align:center;font-weight:900;height:100% !important;-moz-appearance:textfield;box-shadow:none !important}

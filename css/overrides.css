@@ -611,6 +611,10 @@ html[data-theme="dark"] .vdr-mynotes-input { background: #0f172a; color: #e2e8f0
   background: #0f172a; color: #e2e8f0; border: 1px solid #334155; border-radius: 16px; padding: 10px 12px; box-shadow: 0 12px 32px rgba(2, 6, 23, .45); font-size: 13px; }
 /* Küçük düğme SOL altta: sağ alttaki yapay zekâ düğmesi ve bildirimlerle çakışmaz */
 .vsr.is-min { left: 12px; right: auto; margin: 0; padding: 0; background: transparent; border: 0; box-shadow: none; max-width: none; }
+/* Video incelemesi (2026-12-05): küçük rehber düğmesi Takviye / İlaç Ekle formlarında alanları (Etiketteki miktar, Birim) örtüyordu.
+   Bu sayfalarda gizlenir; rehber yan menüden açılabilir (drawer-nav-sunum). Açık rehber kartı (is-min değil) etkilenmez. */
+body:has(#view-add-supplement[data-view-state="show"]) .vsr.is-min,
+body:has(#view-add-medication[data-view-state="show"]) .vsr.is-min { display: none; }
 .vsr-pill { display: inline-flex; align-items: center; gap: 6px; background: #f59e0b; color: #1f2937; font-weight: 800; border-radius: 999px; padding: 8px 14px; box-shadow: 0 8px 20px rgba(2, 6, 23, .35); }
 .vsr-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .vsr-who { font-size: 11px; font-weight: 700; color: #fbbf24; }

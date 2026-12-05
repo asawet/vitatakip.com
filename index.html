@@ -54,12 +54,12 @@
 <!-- Font Awesome 6 CDN -->
 <link rel="preload" href="./vendor/fontawesome/webfonts/fa-solid-900.woff2" as="font" type="font/woff2" crossorigin=""/><!-- Ö12: giriş ekranında simgeler kare görünmesin (yazı tipi tanımı js/lazy-icon-fonts.js ile gelir) -->
 <!-- build:css -->
-<link rel="stylesheet" href="./css/app.css?v=cdb2c8e8b6">
-<script defer src="./js/app.0.js?v=cdb2c8e8b6"></script>
-<script defer src="./js/app.1.js?v=cdb2c8e8b6"></script>
-<script defer src="./js/app.2.js?v=cdb2c8e8b6"></script>
-<script defer src="./js/app.3.js?v=cdb2c8e8b6"></script>
-<script defer src="./js/app.4.js?v=cdb2c8e8b6"></script>
+<link rel="stylesheet" href="./css/app.css?v=17d43b73b0">
+<script defer src="./js/app.0.js?v=17d43b73b0"></script>
+<script defer src="./js/app.1.js?v=17d43b73b0"></script>
+<script defer src="./js/app.2.js?v=17d43b73b0"></script>
+<script defer src="./js/app.3.js?v=17d43b73b0"></script>
+<script defer src="./js/app.4.js?v=17d43b73b0"></script>
 <!-- /build:css -->
 <!-- Chart.js loads only if a trend chart is needed. -->
 <!-- PDF.js loads only when a user selects a PDF for analysis. -->
@@ -2562,7 +2562,7 @@ HL7 FHIR
 <section class="vsp-card" id="modalCustomNameContainer" aria-labelledby="vspProductTitle">
 <h2 class="vsp-h" id="vspProductTitle"><i class="fa-solid fa-capsules" aria-hidden="true"></i> Ürün bilgisi</h2>
 <label class="vsp-field"><span class="vsp-lbl">Ürün adı *</span>
-<input autocomplete="off" id="manualSupName" maxlength="120" oninput="if(typeof updateModalLiveInteractionPreview === 'function') updateModalLiveInteractionPreview(); if(window.VitaSupPage) VitaSupPage.refresh()" placeholder="Örn: Ocean Vitamin D3 1000 IU" type="text"/></label>
+<textarea autocomplete="off" class="vsp-name" id="manualSupName" maxlength="120" onkeydown="if(event.key==='Enter')event.preventDefault()" oninput="if(/[\r\n]/.test(this.value))this.value=this.value.replace(/[\r\n]+/g,' '); if(typeof updateModalLiveInteractionPreview === 'function') updateModalLiveInteractionPreview(); if(window.VitaSupPage) VitaSupPage.refresh()" placeholder="Örn: Ocean Vitamin D3 1000 IU" rows="2" spellcheck="false"></textarea></label>
 <div aria-live="polite" class="hidden vsp-advice" id="vspAdvice"></div>
 <div id="modalCustomDoseContainer">
 <label class="vsp-field"><span class="vsp-lbl">Marka / etken madde</span>
@@ -2571,7 +2571,7 @@ HL7 FHIR
 <div class="vsp-field"><span class="vsp-lbl" id="vspFormLbl">Form</span>
 <div class="vsp-forms" id="vspForms" role="group" aria-labelledby="vspFormLbl"></div>
 <input id="manualSupFormText" oninput="if(window.VitaSupPage) VitaSupPage.syncUnitFromForm()" type="hidden" value=""/></div>
-<label class="vsp-field"><span class="vsp-lbl">Etiketteki miktar <small>(1 adette)</small></span>
+<label class="vsp-field"><span class="vsp-lbl">Etiketteki miktar <small id="vspStrengthPer">(1 adette)</small></span>
 <input id="manualSupDose" oninput="if(typeof updateModalLiveInteractionPreview === 'function') updateModalLiveInteractionPreview(); if(window.VitaSupPage) VitaSupPage.refresh()" placeholder="Örn: 1000 IU veya 500 mg" type="text"/></label>
 </section>
 <!-- 2) Kullanım: günde kaç adet, gün, vakit + saat, aç/tok -->

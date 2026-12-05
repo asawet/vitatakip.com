@@ -660,6 +660,8 @@ html[data-theme="dark"] .vsp-badge{background:rgba(99,102,241,.14);color:#a5b4fc
 html[data-theme="dark"] .vsp-lbl{color:#cbd5e1}
 html[data-theme="dark"] .vsp-field input:not([type=checkbox]),html[data-theme="dark"] .vsp-field select{border:1.5px solid rgba(148,163,184,.22);background:#111c31;color:#f1f5f9}
 html[data-theme="dark"] .vsp-field input:focus,html[data-theme="dark"] .vsp-field select:focus{background:#0f172a}
+html[data-theme="dark"] .vsp-field textarea.vsp-name{border:1.5px solid rgba(148,163,184,.22);background:#111c31;color:#f1f5f9}
+html[data-theme="dark"] .vsp-field textarea.vsp-name:focus{background:#0f172a}
 html[data-theme="dark"] .vsp-step{border:1.5px solid rgba(148,163,184,.22);background:#111c31}
 html[data-theme="dark"] .vsp-stepbtn{background:#0f172a;color:#5eead4}
 html[data-theme="dark"] .vsp-stepbtn:active{background:rgba(20,184,166,.18)}

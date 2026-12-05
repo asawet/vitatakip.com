@@ -75,20 +75,20 @@
     return "tablet";
   }
   var UNIT_INFO = {
-    "tablet": { box: 30, daily: "Günde kaç adet?", boxLbl: "Kutudaki adet", remLbl: "Kalan adet", note: "Kutuyu daha önce açtıysanız kalan adedi düzeltin." },
-    "kapsül": { box: 30, daily: "Günde kaç adet?", boxLbl: "Kutudaki adet", remLbl: "Kalan adet", note: "Kutuyu daha önce açtıysanız kalan adedi düzeltin." },
-    "saşe": { box: 30, daily: "Günde kaç saşe?", boxLbl: "Kutudaki saşe", remLbl: "Kalan saşe", note: "Kutuyu daha önce açtıysanız kalan saşe sayısını düzeltin." },
-    "damla": { box: 400, daily: "Günde kaç damla?", boxLbl: "Şişedeki damla", remLbl: "Kalan damla", note: "Standart 20 mL şişe ≈ 400 damla. Şişenizin etiketine göre değiştirin." },
-    "puf": { box: 150, daily: "Günde kaç puf (sıkım)?", boxLbl: "Toplam sıkım (puf)", remLbl: "Kalan sıkım", note: "Spreyin etiketinde yazan toplam sıkım sayısını girin (genellikle 100–200)." },
-    "mL": { box: 250, daily: "Günde kaç mL?", boxLbl: "Şişedeki mL", remLbl: "Kalan mL", note: "Şişenin toplam hacmini girin; kalan gün günlük mL'ye göre hesaplanır." },
-    "ölçek": { box: 30, daily: "Günde kaç ölçek?", boxLbl: "Kutudaki ölçek", remLbl: "Kalan ölçek", note: "Kutudaki toplam ölçek sayısını girin (etiket: porsiyon sayısı)." }
+    "tablet": { box: 30, per: "(1 adette)", daily: "Günde kaç adet?", boxLbl: "Kutudaki adet", remLbl: "Kalan adet", note: "Kutuyu daha önce açtıysanız kalan adedi düzeltin." },
+    "kapsül": { box: 30, per: "(1 adette)", daily: "Günde kaç adet?", boxLbl: "Kutudaki adet", remLbl: "Kalan adet", note: "Kutuyu daha önce açtıysanız kalan adedi düzeltin." },
+    "saşe": { box: 30, per: "(1 saşede)", daily: "Günde kaç saşe?", boxLbl: "Kutudaki saşe", remLbl: "Kalan saşe", note: "Kutuyu daha önce açtıysanız kalan saşe sayısını düzeltin." },
+    "damla": { box: 400, per: "(1 damlada)", daily: "Günde kaç damla?", boxLbl: "Şişedeki damla", remLbl: "Kalan damla", note: "Standart 20 mL şişe ≈ 400 damla. Şişenizin etiketine göre değiştirin." },
+    "puf": { box: 150, per: "(1 püskürtmede)", daily: "Günde kaç puf (sıkım)?", boxLbl: "Toplam sıkım (puf)", remLbl: "Kalan sıkım", note: "Spreyin etiketinde yazan toplam sıkım sayısını girin (genellikle 100–200)." },
+    "mL": { box: 250, per: "(1 mL’de)", daily: "Günde kaç mL?", boxLbl: "Şişedeki mL", remLbl: "Kalan mL", note: "Şişenin toplam hacmini girin; kalan gün günlük mL'ye göre hesaplanır." },
+    "ölçek": { box: 30, per: "(1 ölçekte)", daily: "Günde kaç ölçek?", boxLbl: "Kutudaki ölçek", remLbl: "Kalan ölçek", note: "Kutudaki toplam ölçek sayısını girin (etiket: porsiyon sayısı)." }
   };
   var touched = { stock: false, hunger: false, vakit: false };
   var lastProductRx = null;
   function unitInfo(u) { return UNIT_INFO[u] || UNIT_INFO["tablet"]; }
   function renderUnitLabels() {
     var u = ($("manualSupDoseUnit") || {}).value || "tablet", info = unitInfo(u);
-    [["vspDailyLbl", info.daily], ["vspBoxLbl", info.boxLbl], ["vspRemLbl", info.remLbl], ["vspStockNote", info.note]].forEach(function (p) { var el = $(p[0]); if (el) el.textContent = p[1]; });
+    [["vspDailyLbl", info.daily], ["vspBoxLbl", info.boxLbl], ["vspRemLbl", info.remLbl], ["vspStockNote", info.note], ["vspStrengthPer", info.per]].forEach(function (p) { var el = $(p[0]); if (el) el.textContent = p[1]; });
   }
   /* Birim değişince etiketler değişir; kullanıcı stoğa dokunmadıysa varsayılan miktar (ör. damla → 400) gelir. */
   function setUnit(u) {
