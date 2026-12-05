@@ -34,7 +34,7 @@ await sleep(500);
 const both = await p.evaluate(() => ({ clinical: !!document.getElementById('vitaRecheckCard'), labs: !!document.getElementById('vitaRecheckCardLabs') }));
 await p.evaluate(() => { const c = document.getElementById('vitaRecheckCardLabs'); c.querySelector('[data-vrc="weeks"]').value = '8'; c.querySelector('[data-vrc="set"]').click(); });
 await sleep(600);
-const r2 = await p.evaluate(() => { const l = VitaRecheck.load(); const d = new Date(); d.setDate(d.getDate() + 56); const iso = d.toISOString().slice(0, 10); return { n: l.length, due: l[0] && l[0].due, want: iso, card: document.getElementById('vitaRecheckCardLabs')?.innerText.replace(/\s+/g, ' ') || '' }; });
+const r2 = await p.evaluate(() => { const l = VitaRecheck.load(); const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + 56); const iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); /* yerel tarih: toISOString UTC'dir, gece 00-03 arası bir gün geri kayardı */ return { n: l.length, due: l[0] && l[0].due, want: iso, card: document.getElementById('vitaRecheckCardLabs')?.innerText.replace(/\s+/g, ' ') || '' }; });
 log('İki kart aynı anda sayfadayken seçim tıklanan karttan okunur (8 hafta)', both.labs && r2.n === 1 && r2.due === r2.want, JSON.stringify({ both, due: r2.due, want: r2.want }));
 log('Kurulunca kart "Hatırlatıcı kuruldu" + takvime ekle / kaldır gösterir', /Hatırlatıcı kuruldu/.test(r2.card) && /Takvime/.test(r2.card) && /kaldır/.test(r2.card), r2.card.slice(0, 140));
 

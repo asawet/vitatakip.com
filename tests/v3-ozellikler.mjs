@@ -57,7 +57,7 @@ await p.evaluate(() => navigateToView('view-clinical-results')); await sleep(800
 const card = await p.evaluate(() => !!document.getElementById('vitaRecheckCard'));
 log('Sınırda/referans dışı değerler için hatırlatma kartı görünür', card);
 await p.evaluate(() => { document.getElementById('vrcWeeks').value = '8'; document.querySelector('[data-vrc="set"]').click(); }); await sleep(400);
-const rc = await p.evaluate(() => { const l = VitaRecheck.load(); const d = new Date(); d.setDate(d.getDate() + 56); const exp = d.toISOString().slice(0, 10); return { n: l.length, due: l[0]?.due, exp, keys: l[0]?.keys, cardSet: /Hatırlatıcı kuruldu/.test(document.getElementById('vitaRecheckCard')?.textContent || '') }; });
+const rc = await p.evaluate(() => { const l = VitaRecheck.load(); const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + 56); const exp = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); return { n: l.length, due: l[0]?.due, exp, keys: l[0]?.keys, cardSet: /Hatırlatıcı kuruldu/.test(document.getElementById('vitaRecheckCard')?.textContent || '') }; });
 log('Hatırlatıcı yerel olarak kuruldu (8 hafta), kart durumu güncellendi', rc.n === 1 && Math.abs(new Date(rc.due) - new Date(rc.exp)) <= 864e5 && rc.cardSet, JSON.stringify(rc));
 const ics = await p.evaluate(() => VitaRecheck.buildIcs(VitaRecheck.load()[0]));
 const lines = ics.split('\r\n');
