@@ -14,7 +14,10 @@
 import { createClient } from "npm:@supabase/supabase-js@2.119.0";
 
 const ALLOWED_ORIGINS = new Set(["https://vitatakip.com.tr", "https://www.vitatakip.com.tr", "http://localhost:8090"]);
-const DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"];
+// Sıra (2026-12-05): en yeni hafif model önce, sonra güçlü 3.8-flash, ardından eski modeller.
+const DEFAULT_MODELS = ["gemini-3.8-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"];
+// Google'da bulunmayan (404) model bu sunucu örneği açık kaldıkça bir daha denenmez: her soruda boşa bekleme olmaz.
+const missingModels = new Set<string>();
 const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
 const MAX_BODY_BYTES = 6 * 1024 * 1024;
 const PER_MODEL_TIMEOUT_MS = 30000;
@@ -94,6 +97,7 @@ Deno.serve(async (req: Request) => {
   const models = envModels.length ? envModels : DEFAULT_MODELS;
   let lastStatus = 0, answered = false; // Google 200 döndüyse (boş metin olsa da) hak kullanılmış sayılır
   for (const model of models) {
+    if (missingModels.has(model) && models.some((m) => !missingModels.has(m))) continue;
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), PER_MODEL_TIMEOUT_MS);
     try {
@@ -109,6 +113,7 @@ Deno.serve(async (req: Request) => {
         if (text) return json({ text, model, used: quota.used, limit: quota.limit }, 200, origin);
         continue; // boş yanıt: sıradaki model
       }
+      if (r.status === 404) missingModels.add(model);
       // Anahtar geçersiz/izin yok: diğer modeller de başarısız olur, dur.
       if (r.status === 401 || r.status === 403) { console.error("ai-proxy: Gemini anahtarı reddedildi", r.status); break; }
       // 429 (kota), 404/400 (model yok/desteklenmiyor), 5xx: sıradaki model

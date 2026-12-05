@@ -1895,7 +1895,8 @@ function getDoctorReportMode() {
        Anahtar yoksa, sağlık verisi paylaşım onayı verilmemişse veya istek başarısızsa yanıtı cihazdaki yerel motor üretir.
        Anahtar adres satırında DEĞİL "x-goog-api-key" başlığında gönderilir (tarayıcı geçmişi/sunucu günlüklerinde görünmez). */
     const VITA_GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta";
-    const VITA_GEMINI_PREFERRED_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"];
+    // Sıra (2026-12-05): en yeni hafif model önce; yoksa / yanıt vermezse sıradakine geçilir, çalışan model hatırlanır.
+    const VITA_GEMINI_PREFERRED_MODELS = ["gemini-3.8-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"];
     const VITA_GEMINI_MODEL_CACHE_KEY = "vita_gemini_models_cache";
     let geminiApiKeyMemory = "";
     let geminiMemoryNoSession = false;
