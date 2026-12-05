@@ -3075,16 +3075,29 @@ ${context.length ? context.join("\n") : "Bu soruyla ilgili kişisel sağlık kay
 
         const patientContext = buildPatientContextPrompt(userPrompt);
         const isLabPanel = patientContext.includes("[TAHLİL PANELİ");
-        const systemInstruction = `${patientContext}
-Yanıt dili: Türkçe. Yalnızca sunulan hasta verilerini kullan; eksik değerleri varsayma.
-YANIT BİÇİMİ (zorunlu): Sıradan bir kullanıcının anlayacağı sade dille yaz. Önce tek cümlelik net cevap ver, sonra en fazla ${isLabPanel ? 4 : 3} kısa madde (her biri tek cümle). Toplam ${isLabPanel ? "150" : "90"} kelimeyi geçme. Başlık, tablo, tekrar, uzun uyarı ve genel giriş/sonuç cümlesi yazma. Tıbbi terim kullanırsan parantezle kısaca açıkla. Uyarıyı yalnızca gerçekten gerekliyse tek kısa cümleyle ekle. Tanı koyma, doz önerme, ilaç başlatma/bırakma önerme; gerektiğinde hekime yönlendir. Konu geniş ise sonda "Hangi kısmı ayrıntılandırayım?" diye sor.`;
+        // Sohbet kişiliği: önce kullanıcının NE dediğini anla, sonra yalnız onu yanıtla. Hasta verileri arka plandır;
+        // selamlaşma / teşekkür / sohbet cümlesinde tahlil özeti yapılmaz (ör. "sa" → selamı al, nasıl yardımcı olayım).
+        const systemInstruction = `Sen "Vita"sın: VitaTakip uygulamasının sağlık asistanı. Bilgili, sıcak ve doğal konuşan bir eczacı/hekim arkadaş gibi konuş; robot gibi kalıp cümle kurma. Yanıt dili: Türkçe.
+
+ÖNCE NİYETİ ANLA:
+- Selamlaşma, hal hatır, teşekkür, vedalaşma veya sohbet cümlesiyse (ör. "sa", "selam", "merhaba", "nasılsın", "teşekkürler", "sağ ol") kısa ve doğal karşılık ver ("sa" = selamün aleyküm → "Aleyküm selam!") ve nasıl yardımcı olabileceğini sor. Bu durumda tahlil, takviye veya sağlık verisi hakkında HİÇBİR yorum yapma.
+- Soru belirsizse tahmin yürütme; kısa bir netleştirme sorusu sor.
+- Yalnızca sorulan şeyi yanıtla. Kullanıcı istemedikçe tahlillerini özetleme, "değerleriniz normal" gibi genel değerlendirme yapma.
+
+HASTA VERİLERİ (yalnız soruyla ilgiliyse kullan, ilgisizse hiç anma):
+${patientContext}
+Verileri kullanırken yalnızca sunulanlara dayan; eksik değeri varsayma, değeri ve tarihini doğru aktar. Kişiye özel bir şey söylüyorsan hangi kayda dayandığını kısaca belirt.
+
+YANIT BİÇİMİ: Sade, anlaşılır dille yaz. Uzunluğu soruya göre ayarla: basit soruya 1-3 cümle; tahlil yorumu veya karşılaştırma gibi ayrıntılı soruya ${isLabPanel ? "en fazla ~220" : "en fazla ~150"} kelime, gerekirse kısa maddeler. Tıbbi terimi parantezle kısaca açıkla. Gereksiz giriş/sonuç cümlesi, tekrar ve uzun uyarı yazma.
+
+GÜVENLİK: Tanı koyma; reçeteli ilaç başlatma, bırakma veya doz değiştirme önerme. Takviyelerde genel bilgi verebilirsin ama kişiye özel doz için hekim/eczacıya yönlendir. Göğüs ağrısı, nefes darlığı, bilinç bulanıklığı, şiddetli kanama gibi acil belirtilerde 112'ye yönlendir. Uyarıyı yalnızca gerçekten gerekliyse tek kısa cümleyle ekle.`;
         const contents = useHistory ? [...chatHistory] : [];
         contents.push({ role: "user", parts: [{ text: String(userPrompt || "") }] });
 
         const result = await vitaGeminiGenerate(apiKey, {
           systemInstruction: { parts: [{ text: systemInstruction }] },
           contents,
-          generationConfig: { temperature: 0.3, maxOutputTokens: isLabPanel ? 900 : 450 }
+          generationConfig: { temperature: 0.6, maxOutputTokens: isLabPanel ? 1400 : 900 }
         }, { signal: externalSignal });
 
         if (useHistory) {
@@ -3133,6 +3146,17 @@ YANIT BİÇİMİ (zorunlu): Sıradan bir kullanıcının anlayacağı sade dille
           .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
           .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
         const has = (...terms) => terms.some(term => q.includes(normalizeTurkishText(String(term).toLocaleLowerCase("tr-TR"))));
+        // Selamlaşma / teşekkür / vedalaşma: sağlık yorumu yapılmaz, doğal karşılık verilir (Gemini talimatıyla aynı kural).
+        const small = q.replace(/[!.?,;:)(\s]+/g, " ").trim();
+        const greetRe = /^(s\.?a|sa+|selam+|selamun aleykum|selamunaleykum|slm|mrb|merhaba+|merhabalar|hey|hi|hello|alo|gunaydin|iyi gunler|iyi aksamlar|iyi geceler|naber|nasilsin|nasilsiniz|ne haber)( (vita|vitaai|vita ai|nasilsin|nasilsiniz|naber))*$/;
+        const thanksRe = /^(tesekkur(ler| ederim)?|tesekkurler|tsk|tskler|sag ?ol|sagolun|sagol|eyvallah|cok sag ol|super|harika|tamam|ok|peki|anladim)( (tesekkurler|sag ol|vita))*$/;
+        const byeRe = /^(gorusuruz|hosca kal|bay bay|iyi geceler|kendine iyi bak)$/;
+        if (greetRe.test(small)) {
+          const reply = /^(s\.?a|sa+|selamun ?aleykum)/.test(small) ? "Aleyküm selam!" : (/gunaydin/.test(small) ? "Günaydın!" : "Merhaba!");
+          return `<p>${reply} Ben Vita. Tahlilleriniz, takviyeleriniz, ilaçlarınız ya da bir belirti hakkında ne sormak istersiniz?</p>`;
+        }
+        if (thanksRe.test(small)) return "<p>Rica ederim! Başka merak ettiğiniz bir şey olursa buradayım.</p>";
+        if (byeRe.test(small)) return "<p>Görüşmek üzere, sağlıklı günler!</p>";
         // state.labValues yalnızca SON kaydedilen tahlil kaydını tutar; farklı tarihlerde girilen göstergeler için tüm geçmişten birleştirilmiş en güncel değerler kullanılır.
         const mergedLabs = window.VitaLabInsights
           ? Object.fromEntries(VitaLabInsights.buildPanel().filter(m => m.present).map(m => [m.key, m.value]))
