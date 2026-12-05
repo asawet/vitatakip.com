@@ -324,7 +324,7 @@
      E-posta hesabı: Supabase sıfırlama e-postası (SMTP: Resend). E-postadaki bağlantı uygulamaya
      ?type=recovery&token_hash=… ile döner (şablon: supabase/eposta-sablonlari/sifre-sifirlama.html); kod yalnız
      kullanıcı yeni şifreyi kaydedince doğrulanır (e-posta tarayıcıları bağlantıyı önceden açsa da kod harcanmaz).
-     Takma ad hesabı: kurtarma kodu. Kod tarayıcıda üretilir, sunucuya yalnız SHA-256 özeti gider (public.recovery_codes);
+     Takma ad hesabı: kurtarma kodu. Kod sunucuda ("hesap-guvenlik", mevcut şifreyle) üretilir; yalnız SHA-256 özeti saklanır (public.recovery_codes);
      sıfırlamayı "sifre-kurtar" Edge Function yapar (deneme sınırı, kod tek kullanımlık, yenisi döner). */
   var RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32 karakter (0/O, 1/I yok) → 16 karakter = 80 bit
   var RECOVERY_PREFIX = "vitatakip-kurtarma:";
@@ -372,25 +372,39 @@
     } catch (e) { return fail(e); }
   }
 
-  /* Giriş yapmışken şifre değiştirme: mevcut şifre aynı hesapla doğrulanır, sonra yeni şifre kaydedilir. */
+  /* Hesap güvenliği işlemleri sunucuda, MEVCUT ŞİFRE doğrulanarak yapılır ("hesap-guvenlik" Edge Function): tek başına
+     oturum belirteci şifreyi ya da kurtarma kodunu değiştiremez. Oturum sahibi ekrandaki hesapla eşleşmelidir.
+     Döner: { ok, data } ya da { ok:false, code, error }. */
+  async function accountGuard(body) {
+    var c = await getClient();
+    var g = await c.auth.getSession();
+    var su = g && g.data && g.data.session && g.data.session.user;
+    var app = typeof activeUserId !== "undefined" ? activeUserId : null;
+    if (!su || !su.email || (isCloudUserId(app) && su.id !== app)) return { ok: false, code: "no_session", error: "Bu işlem için hesabınızla yeniden giriş yapın." };
+    var res = await c.functions.invoke("hesap-guvenlik", { method: "POST", body: body });
+    var data = res.data, reason = data && data.error;
+    if (res.error) {
+      try { var ctx = res.error.context; if (ctx && typeof ctx.json === "function") { var b = await ctx.json(); reason = b && b.error; } } catch (_) {}
+      if (!reason) return fail(res.error);
+    }
+    if (reason === "wrong_password") return { ok: false, code: "wrong_current", error: "Mevcut şifreniz hatalı." };
+    if (reason === "too_many_attempts") return { ok: false, code: "rate_limit", error: "Çok fazla hatalı şifre denemesi yapıldı. Lütfen 15 dakika sonra tekrar deneyin." };
+    if (reason === "weak_password" || reason === "same_password") return { ok: false, code: reason, error: describeError({ code: reason }).message };
+    if (reason === "unauthorized") return { ok: false, code: "no_session", error: "Oturumunuzun süresi dolmuş. Lütfen yeniden giriş yapın." };
+    if (!data || data.ok !== true) return { ok: false, code: reason || "unknown", error: "İşlem tamamlanamadı. Lütfen tekrar deneyin." };
+    return { ok: true, data: data };
+  }
+
+  /* Giriş yapmışken şifre değiştirme: mevcut şifre sunucuda doğrulanır, yeni şifre kaydedilir ve bu cihaz dışındaki
+     oturumlar kapatılır. */
   async function changePassword(current, next) {
     next = String(next || "");
     if (next.length < MIN_PASSWORD) return { ok: false, code: "weak_password", error: "Şifre en az " + MIN_PASSWORD + " karakter olmalıdır." };
     if (String(current || "") === next) return { ok: false, code: "same_password", error: describeError({ code: "same_password" }).message };
+    if (!current) return { ok: false, code: "wrong_current", error: "Mevcut şifrenizi yazın." };
     try {
-      var c = await rawClient();
-      var g = await c.auth.getSession();
-      var u = g && g.data && g.data.session && g.data.session.user;
-      var app = typeof activeUserId !== "undefined" ? activeUserId : null;
-      if (!u || !u.email || (isCloudUserId(app) && u.id !== app)) return { ok: false, code: "no_session", error: "Şifre değiştirmek için hesabınızla yeniden giriş yapın." };
-      var v = await c.auth.signInWithPassword({ email: u.email, password: String(current || "") });
-      if (v.error) {
-        var d = describeError(v.error);
-        return d.code === "invalid_credentials" ? { ok: false, code: "wrong_current", error: "Mevcut şifreniz hatalı." } : { ok: false, code: d.code, error: d.message };
-      }
-      var r = await c.auth.updateUser({ password: next });
-      if (r.error) return fail(r.error);
-      return { ok: true };
+      var r = await accountGuard({ action: "password", password: String(current), new_password: next });
+      return r.ok ? { ok: true } : r;
     } catch (e) { return fail(e); }
   }
 
@@ -408,15 +422,17 @@
     var s = await getSession();
     return s && s.user && isCloudUserId(s.user.id) ? s.user.id : null;
   }
-  /* Yeni kurtarma kodu (eskisi geçersiz olur). Döner: { ok, code } — kod yalnız bu yanıtta görünür. */
-  async function createRecoveryCode() {
+  /* Yeni kurtarma kodu (eskisi geçersiz olur). Kod sunucuda, mevcut şifre doğrulandıktan sonra üretilir; yalnız özeti
+     saklanır. Döner: { ok, code } — kod yalnız bu yanıtta görünür. */
+  async function createRecoveryCode(password) {
     try {
       var uid = await sessionUserId();
       if (!uid) return { ok: false, code: "no_session", error: "Kurtarma kodu için bulut hesabıyla giriş yapmalısınız." };
-      var code = generateRecoveryCode();
-      var c = await rawClient();
-      var res = await c.from("recovery_codes").upsert({ user_id: uid, code_hash: await hashRecoveryCode(code), created_at: new Date().toISOString() }, { onConflict: "user_id" });
-      if (res && res.error) return fail(res.error);
+      if (!password) return { ok: false, code: "wrong_current", error: "Kurtarma kodu için şifrenizi yazın." };
+      var r = await accountGuard({ action: "code", password: String(password) });
+      if (!r.ok) return r;
+      var code = r.data && r.data.code;
+      if (typeof code !== "string" || normalizeRecoveryCode(code).length !== 16) return { ok: false, code: "unknown", error: "Kurtarma kodu oluşturulamadı. Lütfen tekrar deneyin." };
       return { ok: true, code: code };
     } catch (e) { return fail(e); }
   }

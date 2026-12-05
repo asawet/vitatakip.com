@@ -107,9 +107,10 @@
     } catch (_) { done(false); }
   }
 
-  /* Takma adla kayıttan hemen sonra (oturum açık): kod üretilir, özeti kaydedilir, gösterilir; onayla devam. */
-  async function afterUsernameSignup(onDone) {
-    var res = window.VitaCloud ? await VitaCloud.createRecoveryCode() : { ok: false };
+  /* Takma adla kayıttan hemen sonra (oturum açık): kod sunucuda, kayıtta yazılan şifreyle doğrulanarak üretilir,
+     gösterilir; onayla devam. */
+  async function afterUsernameSignup(onDone, password) {
+    var res = window.VitaCloud ? await VitaCloud.createRecoveryCode(password) : { ok: false };
     if (!res.ok) { onDone(); if (typeof showToast === "function") showToast("Kurtarma kodu oluşturulamadı", "Ayarlar > Veriler ve yedek bölümünden kurtarma kodunuzu oluşturun; şifrenizi unutursanız tek yol budur.", "warning"); return; }
     showCode(res.code, onDone, { title: "Hesabınız hazır — kurtarma kodunuz" });
   }
@@ -211,10 +212,18 @@
   }
   async function newCodeFromSettings() {
     click();
+    // Yeni kod kalıcı bir giriş yoludur: yalnız oturum yetmez, mevcut şifre sunucuda doğrulanır (hesap-guvenlik).
+    var pwEl = $("settingsRecoveryPassword"), pw = pwEl ? pwEl.value : "";
+    if (!pw) {
+      if (typeof showToast === "function") showToast("Şifrenizi yazın", "Yeni kurtarma kodu için mevcut şifrenizi yazın.", "error");
+      if (pwEl) pwEl.focus();
+      return;
+    }
     var btn = $("settingsRecoveryNewBtn"); if (btn) btn.disabled = true;
-    var r = await VitaCloud.createRecoveryCode();
+    var r = await VitaCloud.createRecoveryCode(pw);
     if (btn) btn.disabled = false;
     if (!r.ok) { if (typeof showToast === "function") showToast("Kurtarma kodu oluşturulamadı", r.error || "Lütfen tekrar deneyin.", "error"); return; }
+    if (pwEl) pwEl.value = "";
     var box = $("settingsRecoveryCodeBox"), v = $("settingsRecoveryCodeValue");
     if (v) v.textContent = r.code;
     show(box, true);

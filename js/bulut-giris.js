@@ -192,7 +192,7 @@
     var isNew = mode === "register", isDoctor = isNew && acct === "doctor";
     var go = function () { enterSession(res.user, { isNew: isNew, remember: remember, doctor: isDoctor }); };
     // Takma ad hesabında e-posta yok: kayıttan hemen sonra kurtarma kodu bir kez gösterilir (js/bulut-sifre.js)
-    if (isNew && kind === "username" && window.VitaPasswordReset) { VitaPasswordReset.afterUsernameSignup(go); return false; }
+    if (isNew && kind === "username" && window.VitaPasswordReset) { VitaPasswordReset.afterUsernameSignup(go, password); return false; }
     go();
     return false;
   }

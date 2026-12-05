@@ -115,6 +115,10 @@ Deno.serve(async (req: Request) => {
     const weak = /password/i.test(upd.error.message ?? "") || (upd.error as { code?: string }).code === "weak_password";
     return json({ error: weak ? "weak_password" : "server_error" }, weak ? 400 : 500, origin);
   }
+  // Şifre sıfırlandı: tüm cihazlardaki oturumlar kapatılır (kodu ele geçiren biri açık oturumlarla sürdüremesin;
+  // önceden çalınmış oturumlar da düşer). public.auth_revoke_sessions: 20261205100000_hesap_guvenligi.sql
+  const rev = await admin.rpc("auth_revoke_sessions", { p_user: uid });
+  if (rev.error) console.error("sifre-kurtar: oturumlar kapatılamadı", uid, rev.error.message);
   const fresh = newCode();
   const save = await admin.from("recovery_codes").upsert({ user_id: uid, code_hash: await sha256Hex(HASH_PREFIX + normalizeCode(fresh)), created_at: new Date().toISOString() });
   await record(true);

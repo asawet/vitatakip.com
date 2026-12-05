@@ -47,6 +47,16 @@ await p.evaluate(() => navigateToView('view-settings')); await sleep(700);
 await p.evaluate(() => { const r = document.getElementById('settingsRecoveryRow'); if (window.openSettingsSectionFor) window.openSettingsSectionFor(r); r.scrollIntoView(); }); await sleep(300);
 const s2 = { row: await vis('settingsRecoveryRow'), st: await txt('settingsRecoveryStatus') };
 log('Ayarlar: takma ad hesabında "Kurtarma kodu" satırı, "Oluşturuldu: …"', s2.row && /Oluşturuldu:/.test(s2.st), JSON.stringify(s2));
+// Güvenlik: yalnız oturum yetmez — şifresiz / yanlış şifreyle yeni kod üretilmez; istemci tabloya doğrudan yazamaz
+const guardCalls = () => p.evaluate(() => window.__calls.filter(c => c[0] === 'guard').length);
+const guard0 = await guardCalls();
+await p.click('#settingsRecoveryNewBtn'); await sleep(500);
+const noPw = { box: await vis('settingsRecoveryCodeBox'), guard: (await guardCalls()) - guard0 };
+await fill('settingsRecoveryPassword', 'yanlis999'); await p.click('#settingsRecoveryNewBtn'); await sleep(700);
+const badPw = await p.evaluate(async (a) => ({ box: document.getElementById('settingsRecoveryCodeBox').getClientRects().length > 0, oldValid: Object.values(JSON.parse(localStorage.getItem('__fakeRecovery') || '{}'))[0] === await VitaCloud.hashRecoveryCode(a) }), s1.code);
+const direct = await p.evaluate(async () => { const c = await VitaCloud.getClient(); const r = await c.from('recovery_codes').upsert({ user_id: activeUserId, code_hash: 'a'.repeat(64) }); return r.error ? r.error.code : 'ok'; });
+log('Yeni kod: şifresiz ve yanlış şifreyle üretilmez (eski kod geçerli); tabloya doğrudan yazma reddedilir', !noPw.box && noPw.guard === 0 && !badPw.box && badPw.oldValid && direct === '42501', JSON.stringify({ noPw, badPw, direct }));
+await fill('settingsRecoveryPassword', 'eskisifre1');
 await p.click('#settingsRecoveryNewBtn'); await sleep(700);
 const code2 = await txt('settingsRecoveryCodeValue');
 const s2b = await p.evaluate(async (a, b) => { const h = Object.values(JSON.parse(localStorage.getItem('__fakeRecovery') || '{}'))[0]; return { newOk: h === await VitaCloud.hashRecoveryCode(b), oldValid: h === await VitaCloud.hashRecoveryCode(a) }; }, s1.code, code2);

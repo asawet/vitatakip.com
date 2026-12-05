@@ -54,12 +54,12 @@
 <!-- Font Awesome 6 CDN -->
 <link rel="preload" href="./vendor/fontawesome/webfonts/fa-solid-900.woff2" as="font" type="font/woff2" crossorigin=""/><!-- Ö12: giriş ekranında simgeler kare görünmesin (yazı tipi tanımı js/lazy-icon-fonts.js ile gelir) -->
 <!-- build:css -->
-<link rel="stylesheet" href="./css/app.css?v=fbc96c6d04">
-<script defer src="./js/app.0.js?v=fbc96c6d04"></script>
-<script defer src="./js/app.1.js?v=fbc96c6d04"></script>
-<script defer src="./js/app.2.js?v=fbc96c6d04"></script>
-<script defer src="./js/app.3.js?v=fbc96c6d04"></script>
-<script defer src="./js/app.4.js?v=fbc96c6d04"></script>
+<link rel="stylesheet" href="./css/app.css?v=fb9ba277f0">
+<script defer src="./js/app.0.js?v=fb9ba277f0"></script>
+<script defer src="./js/app.1.js?v=fb9ba277f0"></script>
+<script defer src="./js/app.2.js?v=fb9ba277f0"></script>
+<script defer src="./js/app.3.js?v=fb9ba277f0"></script>
+<script defer src="./js/app.4.js?v=fb9ba277f0"></script>
 <!-- /build:css -->
 <!-- Chart.js loads only if a trend chart is needed. -->
 <!-- PDF.js loads only when a user selects a PDF for analysis. -->
@@ -2142,6 +2142,8 @@ Bu belge, hastanın VitaTakip sistemine beyan ettiği demografik veriler, seçil
 <span class="min-w-0 flex-1"><span class="block font-bold text-navy-900"><i class="fa-solid fa-shield-halved text-teal-600" aria-hidden="true"></i> Kurtarma kodu</span><span class="block text-[11px] text-slate-500" id="settingsRecoveryStatus">Şifrenizi unutursanız takma ad hesabınıza bu kodla dönersiniz.</span></span>
 <button class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition cursor-pointer flex items-center gap-1.5 shrink-0" id="settingsRecoveryNewBtn" type="button"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i><span>Yeni kod oluştur</span></button>
 </div>
+<label class="block mt-2 text-[11px] font-bold text-slate-600" for="settingsRecoveryPassword">Yeni kod için mevcut şifreniz</label>
+<input autocomplete="current-password" class="mt-1 w-full max-w-xs px-3 py-1.5 rounded-xl border border-slate-300 text-sm" id="settingsRecoveryPassword" maxlength="72" type="password"/>
 <div class="hidden vt-rc-box" id="settingsRecoveryCodeBox" role="status">
 <span class="block text-[11px] font-bold text-slate-600">Yeni kurtarma kodunuz (eski kod artık geçersiz). Bu kod bir daha gösterilmez; güvenli bir yere kaydedin:</span>
 <span class="vt-rc-code" id="settingsRecoveryCodeValue" translate="no"></span>

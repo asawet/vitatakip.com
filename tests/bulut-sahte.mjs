@@ -292,6 +292,26 @@ export const fakeCloudPreload = () => {
           localStorage.setItem('__fakeBarcodes', JSON.stringify(all));
           return { data: { ok: true, verified }, error: null };
         }
+        // hesap-guvenlik: mevcut şifre sunucuda doğrulanır; "code" → kod sunucuda üretilir (özet __fakeRecovery'de),
+        // "password" → şifre değişir. 5 hatalı denemede kilit (__fakeGuardFails).
+        if (name === 'hesap-guvenlik') {
+          const b = (opts && opts.body) || {}; const me = curUid(); window.__calls.push(['guard', b.action]);
+          const err = (code, status) => ({ data: null, error: { name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code', context: { status, json: async () => ({ error: code }) } } });
+          const u = Object.values(users).find(x => x.id === me); if (!u) return err('unauthorized', 401);
+          const fails = J('__fakeGuardFails', {});
+          if ((fails[me] || 0) >= 5) return err('too_many_attempts', 429);
+          if (u.password !== String(b.password || '')) { fails[me] = (fails[me] || 0) + 1; localStorage.setItem('__fakeGuardFails', JSON.stringify(fails)); return err('wrong_password', 400); }
+          if (b.action === 'code') {
+            const code = VitaCloud.generateRecoveryCode(); const rec = J('__fakeRecovery', {}); rec[me] = await VitaCloud.hashRecoveryCode(code); localStorage.setItem('__fakeRecovery', JSON.stringify(rec));
+            const at = J('__fakeRecoveryAt', {}); at[me] = new Date().toISOString(); localStorage.setItem('__fakeRecoveryAt', JSON.stringify(at));
+            return { data: { ok: true, code }, error: null };
+          }
+          if (b.action === 'password') {
+            const nw = String(b.new_password || ''); if (nw.length < 6) return err('weak_password', 400); if (nw === u.password) return err('same_password', 400);
+            u.password = nw; localStorage.setItem('__fakeUsers', JSON.stringify(users)); return { data: { ok: true }, error: null };
+          }
+          return err('bad_request', 400);
+        }
         if (name === 'sifre-kurtar') {
           const b = (opts && opts.body) || {}; const err = (code, status) => ({ data: null, error: { name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code', context: { status, json: async () => ({ error: code }) } } });
           const fails = J('__fakeRecoveryFails', {}); const un = String(b.username || '');
@@ -341,17 +361,13 @@ export const fakeCloudPreload = () => {
       if (table === 'access_requests') {
         return { select() { return { async eq(col, v) { net(); const me = curUid(); return { data: J('__fakeRequests', []).filter(r => (r.doctor_id === me || r.patient_id === me) && r[col] === v), error: null }; } }; } };
       }
-      // recovery_codes (RLS: yalnız kendi satırı); yalnız özet saklanır
+      // recovery_codes (RLS: yalnız kendi satırını OKUR; yazma yalnız hesap-guvenlik / sifre-kurtar, 20261205100000)
       if (table === 'recovery_codes') {
         const rec = () => J('__fakeRecovery', {}); const at = () => J('__fakeRecoveryAt', {});
         return {
-          async upsert(row) {
-            net(); window.__calls.push(['recovery-upsert']); const me = curUid();
-            if (!me || row.user_id !== me) return { error: { code: '42501', message: 'new row violates row-level security policy' } };
-            if (!/^[0-9a-f]{64}$/.test(row.code_hash)) return { error: { code: '23514', message: 'check constraint' } };
-            const r = rec(); r[me] = row.code_hash; localStorage.setItem('__fakeRecovery', JSON.stringify(r));
-            const a = at(); a[me] = row.created_at || new Date().toISOString(); localStorage.setItem('__fakeRecoveryAt', JSON.stringify(a));
-            return { error: null };
+          async upsert() {
+            net(); window.__calls.push(['recovery-upsert']);
+            return { error: { code: '42501', message: 'permission denied for table recovery_codes' } };
           },
           select() { return { eq(col, uid) { return { async maybeSingle() { net(); const me = curUid(); if (uid !== me || !rec()[uid]) return { data: null, error: null }; return { data: { created_at: at()[uid] || new Date().toISOString() }, error: null }; } }; } }; }
         };
@@ -366,7 +382,8 @@ export const fakeCloudPreload = () => {
             const n = { id: crypto.randomUUID(), doctor_id: me, patient_id: obj.patient_id, body: obj.body, doctor_label: userName(me), created_at: new Date().toISOString() };
             const r = rows(); r.push(n); save(r); return { data: [{ id: n.id }], error: null };
           } }; },
-          delete() { return { async eq(col, v) { net(); const me = curUid(); save(rows().filter(n => !(n[col] === v && n.doctor_id === me))); return { error: null }; } }; }
+          // Silme: yazan doktor, bağlantı sürerken (ya da hasta hesabını silmişse) — 20261205100000_hesap_guvenligi.sql
+          delete() { return { async eq(col, v) { net(); const me = curUid(); save(rows().filter(n => !(n[col] === v && n.doctor_id === me && (n.patient_id == null || isDoctorOf(me, n.patient_id))))); return { error: null }; } }; }
         };
       }
       return {

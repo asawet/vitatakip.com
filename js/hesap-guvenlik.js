@@ -46,7 +46,7 @@
       var r = await VitaCloud.changePassword(cur, nw);
       if (!r.ok) { msg(r.error || "Şifre değiştirilemedi.", "error"); return; }
       ["settingsPwCurrent", "settingsPwNew", "settingsPwNew2"].forEach(function (id) { if ($(id)) $(id).value = ""; });
-      msg("Şifreniz değiştirildi. Diğer cihazlarda bir sonraki girişte yeni şifrenizi kullanın.", "ok");
+      msg("Şifreniz değiştirildi. Diğer cihazlardaki oturumlar kapatıldı; oralarda yeni şifrenizle giriş yapın.", "ok");
       if (typeof showToast === "function") showToast("Şifre değiştirildi", "Yeni şifreniz kaydedildi.", "success");
     } finally { busy = false; if (btn) btn.disabled = false; }
   }
